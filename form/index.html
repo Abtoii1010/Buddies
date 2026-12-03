@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+    <link href="index.css" rel="stylesheet" />
+
+    <title>Buddies: Your Personal AI Buddy</title>
+
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"
+        }
+      }
+    </script>
+  </head>
+
+  <body>
+    <main>
+      <div id="character-container"></div>
+
+      <form id="login">
+        <label for="inp1">Email:</label>
+
+        <input
+          name="email"
+          id="inp1"
+          type="email"
+          placeholder="Input Your Email"
+          autocomplete="email"
+          required
+        />
+
+        <label for="inp2">Password:</label>
+
+        <input
+          name="password"
+          id="inp2"
+          type="password"
+          placeholder="Enter Your Password"
+          autocomplete="current-password"
+          required
+        />
+
+    <button type="submit" id="login-btn">Login</button>
+        <p id="signup">
+          <a href="../SIGNUP/index.html">Sign Up</a>
+        </p>
+      </form>
+    </main>
+
+    <script type="module" src="index.js"></script>
+  </body>
+</html>

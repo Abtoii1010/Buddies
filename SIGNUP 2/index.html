@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+    <title>Buddies - Personal Information</title>
+
+    <link rel="stylesheet" href="index.css" />
+  </head>
+
+  <body>
+    <main class="container">
+      <section class="signup-box">
+        <div class="heading">
+          <span class="step">STEP 02 OF 04</span>
+
+          <h1>Tell us about yourself</h1>
+
+          <p>
+            We'd love to know a little more about you. Let's get acquainted!
+          </p>
+        </div>
+
+        <form id="personalForm">
+          <div class="input-group">
+            <label for="firstname">First Name</label>
+
+            <input
+              type="text"
+              id="firstname"
+              placeholder="Enter your first name"
+              required
+              minlength="2"
+            />
+          </div>
+
+          <div class="input-group">
+            <label for="lastname">Last Name</label>
+
+            <input
+              type="text"
+              id="lastname"
+              placeholder="Enter your last name"
+              required
+              minlength="2"
+            />
+          </div>
+
+          <div class="input-group">
+            <label for="dob">Date of Birth</label>
+
+            <input type="date" id="dob" required />
+          </div>
+
+          <div class="buttons">
+            <button type="button" id="backBtn">← Back</button>
+
+            <button type="submit" id="continueBtn">Continue →</button>
+          </div>
+        </form>
+
+        <p class="footer-text">Your information is kept private and secure.</p>
+      </section>
+    </main>
+
+    <script src="index.js"></script>
+  </body>
+</html>

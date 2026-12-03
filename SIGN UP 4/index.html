@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+    <title>Buddies - Complete Signup</title>
+
+    <link rel="stylesheet" href="index.css" />
+  </head>
+
+  <body>
+    <main class="container">
+      <section class="signup-box">
+        <div class="heading">
+          <span class="step">STEP 05 OF 05</span>
+          <h1>Almost there!</h1>
+          <p>
+            Take a moment to review your information before joining Buddies.
+          </p>
+        </div>
+
+        <!-- ACCOUNT INFORMATION -->
+
+        <div class="review-section">
+          <div class="section-heading">
+            <h3>Account Information</h3>
+
+            <button
+              type="button"
+              class="edit-btn"
+              data-page="../SIGN  UP 3/index.html"
+            >
+              Edit
+            </button>
+          </div>
+
+          <div class="info-row">
+            <span>Email Address</span>
+            <strong id="email">Not provided</strong>
+          </div>
+        </div>
+
+        <!-- PERSONAL INFORMATION -->
+
+        <div class="review-section">
+          <div class="section-heading">
+            <h3>Personal Information</h3>
+
+            <button
+              type="button"
+              class="edit-btn"
+              data-page="../SIGNUP 2/index.html"
+            >
+              Edit
+            </button>
+          </div>
+
+          <div class="info-row">
+            <span>First Name</span>
+            <strong id="firstName">Not provided</strong>
+          </div>
+
+          <div class="info-row">
+            <span>Last Name</span>
+            <strong id="lastName">Not provided</strong>
+          </div>
+
+          <div class="info-row">
+            <span>Date of Birth</span>
+            <strong id="dob">Not provided</strong>
+          </div>
+
+          <div class="info-row">
+            <span>Gender</span>
+            <strong id="gender">Not provided</strong>
+          </div>
+
+          <button
+            type="button"
+            class="edit-btn"
+            data-page="../SIGN  UP 3/index.html"
+          >
+            Edit
+          </button>
+        </div>
+
+        <!-- COMPANION INFORMATION -->
+
+        <div class="review-section">
+          <div class="section-heading">
+            <h3>Your AI Companion</h3>
+
+            <button type="button" class="edit-btn" data-page="part4.html">
+              Edit
+            </button>
+          </div>
+
+          <div class="companion-info">
+            <div class="companion-image">
+              <img id="companionImage" src="" alt="Selected companion" />
+            </div>
+
+            <div>
+              <h4 id="companionName">Not selected</h4>
+
+              <p id="companionDescription">
+                Your chosen companion will appear here.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <!-- PLAN -->
+
+        <div class="plan-box">
+          <div>
+            <h3>Your Plan</h3>
+            <p>Start exploring Buddies for free.</p>
+          </div>
+
+          <span class="free-badge">FREE</span>
+        </div>
+
+        <!-- TERMS -->
+
+        <div class="terms">
+          <input type="checkbox" id="terms" required />
+
+          <label for="terms">
+            I agree to the
+            <a href="terms.html">Terms of Service</a>
+            and
+            <a href="privacy.html">Privacy Policy</a>.
+          </label>
+        </div>
+
+        <!-- BUTTONS -->
+
+        <div class="buttons">
+          <a href="../SIGN  UP 3/index.html"
+            ><button type="button" id="backBtn">← Back</button></a
+          >
+
+          <button type="submit" id="createBtn" disabled>
+            Create My Account →
+          </button>
+        </div>
+
+        <p class="footer-text">Welcome to Buddies. Your journey starts here.</p>
+      </section>
+    </main>
+
+    <script src="index.js"></script>
+  </body>
+</html>

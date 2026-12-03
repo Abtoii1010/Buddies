@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+    <title>Buddies - Conversations</title>
+
+    <link rel="stylesheet" href="index.css" />
+  </head>
+
+  <body>
+    <div class="dashboard">
+      <!-- SIDEBAR -->
+
+      <aside class="sidebar">
+        <div class="logo">
+          <h2>Buddies<span>.</span></h2>
+        </div>
+
+        <nav>
+          <a href="../DASHBOARD/index.html"> <span>⌂</span> Home </a>
+
+          <a href="index.html" class="active">
+            <span>💬</span> Conversations
+          </a>
+
+          <a href="../DASHBOARD/index.html"> <span>👤</span> My Companion </a>
+
+          <a href="../DASHBOARD/index.html"> <span>⚙</span> Settings </a>
+        </nav>
+
+        <div class="plan-card">
+          <p>Current Plan</p>
+
+          <h3>Free Plan</h3>
+
+          <button id="upgradeBtn">Upgrade Plan</button>
+        </div>
+      </aside>
+
+      <!-- MAIN CONTENT -->
+
+      <main class="main-content">
+        <header class="topbar">
+          <div>
+            <h1>Conversations</h1>
+            <p>All your conversations in one place.</p>
+          </div>
+
+          <button id="newChatBtn">+ New Chat</button>
+        </header>
+
+        <!-- SEARCH -->
+
+        <section class="search-section">
+          <input
+            type="search"
+            id="searchInput"
+            placeholder="Search conversations..."
+          />
+        </section>
+
+        <!-- CONVERSATION LIST -->
+
+        <section class="conversation-section">
+          <div class="list-heading">
+            <div>
+              <h2>All Conversations</h2>
+              <p id="conversationCount">0 conversations</p>
+            </div>
+          </div>
+
+          <div id="conversationList" class="conversation-list">
+            <!-- JavaScript displays conversations here -->
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <script src="index.js"></script>
+  </body>
+</html>

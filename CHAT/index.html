@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+    <title>Buddies | Chat</title>
+
+    <link rel="stylesheet" href="index.css" />
+  </head>
+
+  <body>
+    <div class="chat-container">
+      <!-- SIDEBAR -->
+      <aside class="chat-sidebar">
+        <h2 class="logo">Buddies<span>.</span></h2>
+
+        <button id="backDashboard">← Dashboard</button>
+
+        <div class="sidebar-heading">
+          <p>YOUR COMPANION</p>
+        </div>
+
+        <div class="companion-card">
+          <div class="companion-avatar">
+            <img id="companionImage" src="" alt="Companion" />
+          </div>
+
+          <div>
+            <h3 id="companionName">Your Companion</h3>
+            <p id="companionType">AI Companion</p>
+          </div>
+
+          <span class="online-indicator"></span>
+        </div>
+
+        <div class="sidebar-bottom">
+          <p>Free Plan</p>
+          <button id="upgradeBtn">Upgrade Plan</button>
+        </div>
+      </aside>
+
+      <!-- CHAT AREA -->
+      <main class="chat-main">
+        <!-- CHAT HEADER -->
+        <header class="chat-header">
+          <div class="header-companion">
+            <div class="small-avatar">
+              <img id="headerImage" src="" alt="Companion" />
+            </div>
+
+            <div>
+              <h3 id="headerName">Your Companion</h3>
+              <p><span class="online-indicator"></span> Ready to chat</p>
+            </div>
+          </div>
+
+          <button id="moreBtn">⋮</button>
+        </header>
+
+        <!-- MESSAGES -->
+        <section class="messages" id="messages">
+          <div class="welcome-message">
+            <div class="welcome-avatar">
+              <img id="welcomeImage" src="" alt="Companion" />
+            </div>
+
+            <h2 id="welcomeName">Hello!</h2>
+
+            <p>I'm glad you're here. What's on your mind today?</p>
+          </div>
+        </section>
+
+        <!-- MESSAGE INPUT -->
+        <footer class="chat-footer">
+          <form id="messageForm">
+            <input
+              type="text"
+              id="messageInput"
+              placeholder="Write a message..."
+              autocomplete="off"
+              required
+            />
+
+            <button type="submit" id="sendBtn">➤</button>
+          </form>
+
+          <p class="disclaimer">
+            Buddies AI can make mistakes. Always use your own judgement.
+          </p>
+        </footer>
+      </main>
+    </div>
+
+    <script src="../featureAccess.js"></script>
+    <script src="index.js"></script>
+  </body>
+</html>

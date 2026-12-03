@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Buddies | Dashboard</title>
+    <link rel="stylesheet" href="index.css" />
+  </head>
+
+  <body>
+    <div class="dashboard">
+      <!-- SIDEBAR -->
+      <aside class="sidebar">
+        <h2 class="logo">Buddies<span>.</span></h2>
+
+        <nav>
+          <a href="#" class="nav-link active">🏠 Home</a>
+          <a href="../CONVERSATIONS/index.html" class="nav-link" id="conv"
+            >💬 Conversations</a
+          >
+          <a href="#" class="nav-link">👤 My Companion</a>
+          <a href="#" class="nav-link">⚙️ Settings</a>
+        </nav>
+
+        <div class="sidebar-bottom">
+          <p>Free Plan</p>
+          <button id="upgradeBtn">Upgrade Plan</button>
+        </div>
+      </aside>
+
+      <!-- MAIN CONTENT -->
+      <main class="main-content">
+        <!-- TOP BAR -->
+        <header class="topbar">
+          <div>
+            <h3>Dashboard</h3>
+            <p>Your personal space with Buddies.</p>
+          </div>
+
+          <div class="topbar-actions">
+            <button class="notification-btn" title="Notifications">🔔</button>
+            <button class="profile-btn">👤</button>
+          </div>
+        </header>
+
+        <!-- WELCOME SECTION -->
+        <section class="welcome-section">
+          <div>
+            <h1>Welcome back, <span id="userName">there</span>!</h1>
+            <p>Your companion is ready whenever you need someone to talk to.</p>
+          </div>
+
+          <span class="plan-badge">FREE PLAN</span>
+        </section>
+
+        <!-- COMPANION SECTION -->
+        <section class="companion-section">
+          <div class="companion-image">
+            <img id="companionImage" src="" alt="Your AI companion" />
+          </div>
+
+          <div class="companion-details">
+            <p class="section-label">YOUR COMPANION</p>
+
+            <h2 id="companionName">Your Companion</h2>
+
+            <p id="companionType">AI Companion</p>
+
+            <p id="personality">Your companion is ready to connect with you.</p>
+
+            <a href="../CHAT/index.html"
+              ><button id="startChatBtn">Start Chatting →</button></a
+            >
+          </div>
+        </section>
+
+        <!-- RECENT CONVERSATIONS -->
+        <section class="recent-section">
+          <div class="section-heading">
+            <div>
+              <h2>Recent Conversations</h2>
+              <p>Pick up where you left off.</p>
+            </div>
+
+            <div class="conversation-actions">
+              <button id="newChatBtn">+ New Chat</button>
+              <a href="../CONVERSATIONS/index.html">View all</a>
+            </div>
+          </div>
+
+          <div id="recentChats" class="recent-chats">
+            <div class="empty-chat">
+              <span>💬</span>
+              <h3>No conversations yet</h3>
+              <p>
+                Your conversations will appear here when you start chatting.
+              </p>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <script src="index.js"></script>
+    <script src="conversation.js"></script>
+  </body>
+</html>

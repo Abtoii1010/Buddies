@@ -1,0 +1,194 @@
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  font-family: Arial, sans-serif;
+  background: linear-gradient(135deg, #eef4ff, #f5f7fc, #e8f0ff);
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 25px;
+}
+
+.container {
+  width: 100%;
+  max-width: 650px;
+}
+
+.signup-box {
+  background: rgba(255, 255, 255, 0.85);
+  padding: 45px 35px;
+  border-radius: 24px;
+  box-shadow: 0 15px 50px rgba(30, 60, 120, 0.08);
+  text-align: center;
+}
+#continueBtn a {
+  text-decoration: none;
+  color: white;
+}
+
+.heading {
+  margin-bottom: 35px;
+}
+
+.step {
+  color: #4285f4;
+  font-size: 12px;
+  font-weight: bold;
+  letter-spacing: 2px;
+}
+
+.heading h1 {
+  font-size: 30px;
+  margin: 15px 0 10px;
+  color: #172b4d;
+}
+
+.heading p {
+  color: #7b8497;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.gender-options {
+  display: flex;
+  justify-content: center;
+  gap: 20px;
+  margin-bottom: 30px;
+}
+
+.gender-card {
+  width: 50%;
+  padding: 18px;
+  border: 2px solid #e6eaf2;
+  border-radius: 18px;
+  cursor: pointer;
+  transition: 0.3s ease;
+  background: #fff;
+}
+
+.gender-card:hover {
+  transform: translateY(-6px);
+  border-color: #8ab4f8;
+  box-shadow: 0 10px 25px rgba(66, 133, 244, 0.12);
+}
+
+.gender-card.selected {
+  border: 2px solid #4285f4;
+  background: #f1f6ff;
+  box-shadow: 0 8px 25px rgba(66, 133, 244, 0.15);
+}
+
+.image-box {
+  height: 190px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.image-box img {
+  height: 100%;
+  max-width: 100%;
+  object-fit: contain;
+  transition: transform 0.35s ease;
+}
+
+.gender-card:hover img {
+  transform: translateY(-7px);
+}
+
+.gender-card h3 {
+  color: #263956;
+  margin-top: 12px;
+  font-size: 18px;
+}
+
+.gender-card p {
+  color: #929bad;
+  font-size: 12px;
+  margin-top: 5px;
+}
+
+#continueBtn {
+  width: 100%;
+  padding: 15px;
+  border: none;
+  border-radius: 12px;
+  background: #4285f4;
+  color: white;
+  font-size: 15px;
+  font-weight: bold;
+  cursor: pointer;
+  transition: 0.3s;
+}
+
+#continueBtn:disabled {
+  background: #cbd5e5;
+  cursor: not-allowed;
+}
+
+#continueBtn:not(:disabled):hover {
+  background: #2869d8;
+  transform: translateY(-2px);
+}
+
+.footer-text {
+  color: #a0a8b7;
+  font-size: 11px;
+  margin-top: 20px;
+}
+
+/* RESPONSIVENESS */
+
+@media (max-width: 500px) {
+  body {
+    padding: 15px;
+  }
+
+  .signup-box {
+    padding: 30px 18px;
+  }
+
+  .heading h1 {
+    font-size: 24px;
+  }
+
+  .heading p {
+    font-size: 13px;
+  }
+
+  .gender-options {
+    gap: 12px;
+  }
+
+  .gender-card {
+    padding: 10px;
+  }
+
+  .image-box {
+    height: 145px;
+  }
+
+  .gender-card h3 {
+    font-size: 16px;
+  }
+
+  .gender-card p {
+    font-size: 11px;
+  }
+}
+
+@media (max-width: 350px) {
+  .image-box {
+    height: 115px;
+  }
+
+  .gender-card {
+    padding: 7px;
+  }
+}

@@ -1,0 +1,360 @@
+/* =====================================
+   GENERAL SETTINGS
+===================================== */
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: Arial, sans-serif;
+    background: #f7f6fb;
+    color: #292535;
+}
+
+button {
+    cursor: pointer;
+}
+
+
+/* =====================================
+   DASHBOARD LAYOUT
+===================================== */
+
+.dashboard {
+    display: flex;
+    min-height: 100vh;
+}
+
+
+/* =====================================
+   SIDEBAR
+===================================== */
+
+.sidebar {
+    width: 250px;
+    background: white;
+    padding: 30px 20px;
+    display: flex;
+    flex-direction: column;
+    border-right: 1px solid #eee;
+}
+
+.logo {
+    margin-bottom: 45px;
+}
+
+.logo h2 {
+    font-size: 26px;
+}
+
+.logo span {
+    color: #8064df;
+}
+
+.sidebar nav {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.sidebar nav a {
+    text-decoration: none;
+    color: #777;
+    padding: 14px;
+    border-radius: 9px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    transition: 0.3s;
+}
+
+.sidebar nav a:hover,
+.sidebar nav a.active {
+    background: #f0ebff;
+    color: #8064df;
+}
+
+.sidebar nav a span {
+    font-size: 19px;
+}
+
+
+/* =====================================
+   PLAN CARD
+===================================== */
+
+.plan-card {
+    margin-top: auto;
+    background: #f5f1ff;
+    padding: 20px;
+    border-radius: 12px;
+}
+
+.plan-card p {
+    font-size: 13px;
+    color: #777;
+}
+
+.plan-card h3 {
+    margin: 10px 0 15px;
+}
+
+.plan-card button {
+    width: 100%;
+    border: none;
+    background: #8064df;
+    color: white;
+    padding: 11px;
+    border-radius: 7px;
+}
+
+
+/* =====================================
+   MAIN CONTENT
+===================================== */
+
+.main-content {
+    flex: 1;
+    padding: 40px;
+    min-width: 0;
+}
+
+.topbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 20px;
+    margin-bottom: 35px;
+}
+
+.topbar h1 {
+    font-size: 28px;
+    margin-bottom: 8px;
+}
+
+.topbar p {
+    color: #888;
+    font-size: 14px;
+}
+
+
+/* =====================================
+   NEW CHAT BUTTON
+===================================== */
+
+#newChatBtn {
+    background: #8064df;
+    color: white;
+    border: none;
+    padding: 13px 20px;
+    border-radius: 8px;
+    font-size: 14px;
+}
+
+#newChatBtn:hover {
+    background: #6549bd;
+}
+
+
+/* =====================================
+   SEARCH
+===================================== */
+
+.search-section {
+    margin-bottom: 35px;
+}
+
+#searchInput {
+    width: 100%;
+    max-width: 500px;
+    padding: 15px;
+    border: 1px solid #e5e1ee;
+    border-radius: 9px;
+    outline: none;
+    font-size: 14px;
+    background: white;
+}
+
+#searchInput:focus {
+    border-color: #8064df;
+}
+
+
+/* =====================================
+   CONVERSATION SECTION
+===================================== */
+
+.list-heading {
+    margin-bottom: 22px;
+}
+
+.list-heading h2 {
+    font-size: 20px;
+    margin-bottom: 7px;
+}
+
+.list-heading p {
+    color: #888;
+    font-size: 13px;
+}
+
+
+/* =====================================
+   CONVERSATION CARDS
+===================================== */
+
+.conversation-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+}
+
+.conversation-card {
+    background: white;
+    padding: 22px;
+    border: 1px solid #eee;
+    border-radius: 12px;
+    transition: 0.3s;
+    min-width: 0;
+}
+
+.conversation-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 7px 20px rgba(0, 0, 0, 0.05);
+}
+
+.conversation-card h3 {
+    font-size: 17px;
+    margin-bottom: 9px;
+    overflow-wrap: anywhere;
+}
+
+.conversation-date {
+    color: #999;
+    font-size: 12px;
+}
+
+.conversation-preview {
+    color: #777;
+    font-size: 14px;
+    margin: 17px 0;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+}
+
+
+/* =====================================
+   CARD BUTTONS
+===================================== */
+
+.card-buttons {
+    display: flex;
+    gap: 10px;
+}
+
+.card-buttons button {
+    padding: 10px 15px;
+    border: none;
+    border-radius: 7px;
+    font-size: 13px;
+}
+
+.open-btn {
+    background: #8064df;
+    color: white;
+}
+
+.delete-btn {
+    background: #fff0f0;
+    color: #d94343;
+}
+
+
+/* =====================================
+   EMPTY STATE
+===================================== */
+
+.empty-state {
+    background: white;
+    padding: 60px 20px;
+    text-align: center;
+    border-radius: 12px;
+    grid-column: 1 / -1;
+}
+
+.empty-state span {
+    font-size: 40px;
+}
+
+.empty-state h3 {
+    margin: 15px 0 10px;
+}
+
+.empty-state p {
+    color: #888;
+    font-size: 14px;
+}
+
+
+/* =====================================
+   RESPONSIVE DESIGN
+===================================== */
+
+@media (max-width: 900px) {
+
+    .sidebar {
+        width: 210px;
+    }
+
+    .conversation-list {
+        grid-template-columns: 1fr;
+    }
+
+}
+
+@media (max-width: 650px) {
+
+    .dashboard {
+        flex-direction: column;
+    }
+
+    .sidebar {
+        width: 100%;
+        padding: 15px;
+    }
+
+    .logo {
+        margin-bottom: 15px;
+    }
+
+    .sidebar nav {
+        flex-direction: row;
+        flex-wrap: wrap;
+    }
+
+    .sidebar nav a {
+        padding: 9px;
+        font-size: 12px;
+    }
+
+    .plan-card {
+        display: none;
+    }
+
+    .main-content {
+        padding: 22px 15px;
+    }
+
+    .topbar {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    #newChatBtn {
+        width: 100%;
+    }
+
+}

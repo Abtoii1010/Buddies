@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+    <title>Buddies - Personalise Your Companion</title>
+
+    <link rel="stylesheet" href="index.css" />
+  </head>
+
+  <body>
+    <main class="container">
+      <section class="personalise-box">
+        <header class="heading">
+          <!-- <span class="step">STEP 05 OF 06</span> -->
+
+          <h1>Make your companion yours.</h1>
+
+          <p>
+            Every companion is different. Let's personalise yours to make your
+            conversations feel more natural.
+          </p>
+        </header>
+
+        <!-- SELECTED COMPANION -->
+
+        <section class="character-section">
+          <div class="character-image">
+            <img id="characterImage" src="" alt="Your selected companion" />
+          </div>
+
+          <div class="character-details">
+            <span class="small-label">YOUR COMPANION</span>
+
+            <h2 id="characterType">Your Companion</h2>
+
+            <p>
+              Let's give your companion a personality that feels right for you.
+            </p>
+          </div>
+        </section>
+
+        <!-- COMPANION NAME -->
+
+        <section class="form-section">
+          <h3>What would you like to call your companion?</h3>
+
+          <p class="description">
+            Give your companion a name. You can always change it later.
+          </p>
+
+          <input
+            type="text"
+            id="companionName"
+            placeholder="e.g. Alex, Zara, Daniel..."
+            maxlength="30"
+          />
+        </section>
+
+        <!-- PERSONALITY -->
+
+        <section class="form-section">
+          <h3>Choose your companion's personality</h3>
+
+          <p class="description">
+            Select the qualities you'd like your companion to have.
+          </p>
+
+          <div class="options-grid">
+            <label class="option">
+              <input type="checkbox" name="personality" value="Friendly" />
+              <span>😊 Friendly</span>
+            </label>
+
+            <label class="option">
+              <input type="checkbox" name="personality" value="Calm" />
+              <span>🌿 Calm</span>
+            </label>
+
+            <label class="option">
+              <input type="checkbox" name="personality" value="Funny" />
+              <span>😂 Funny</span>
+            </label>
+
+            <label class="option">
+              <input type="checkbox" name="personality" value="Motivational" />
+              <span>🚀 Motivational</span>
+            </label>
+
+            <label class="option">
+              <input type="checkbox" name="personality" value="Thoughtful" />
+              <span>💭 Thoughtful</span>
+            </label>
+
+            <label class="option">
+              <input type="checkbox" name="personality" value="Professional" />
+              <span>💼 Professional</span>
+            </label>
+          </div>
+        </section>
+
+        <!-- COMMUNICATION STYLE -->
+
+        <section class="form-section">
+          <h3>How should your companion communicate?</h3>
+
+          <p class="description">Choose the communication style you prefer.</p>
+
+          <div class="communication-options">
+            <label>
+              <input
+                type="radio"
+                name="communication"
+                value="Casual and natural"
+              />
+              Casual and natural
+            </label>
+
+            <label>
+              <input
+                type="radio"
+                name="communication"
+                value="Short and straightforward"
+              />
+              Short and straightforward
+            </label>
+
+            <label>
+              <input
+                type="radio"
+                name="communication"
+                value="Detailed explanations"
+              />
+              Detailed explanations
+            </label>
+
+            <label>
+              <input
+                type="radio"
+                name="communication"
+                value="Friendly and expressive"
+              />
+              Friendly and expressive
+            </label>
+
+            <label>
+              <input
+                type="radio"
+                name="communication"
+                value="Calm and gentle"
+              />
+              Calm and gentle
+            </label>
+          </div>
+        </section>
+
+        <!-- CUSTOM INSTRUCTIONS -->
+
+        <section class="form-section">
+          <h3>Anything else you'd like your companion to know?</h3>
+
+          <p class="description">
+            Describe how you'd like your companion to interact with you.
+          </p>
+
+          <textarea
+            id="customInstructions"
+            placeholder="For example: I want my companion to listen, give thoughtful responses, use simple language and occasionally make jokes..."
+            maxlength="500"
+            required
+          ></textarea>
+
+          <div class="character-count"><span id="count">0</span>/500</div>
+        </section>
+
+        <!-- BUTTONS -->
+        <!-- BUTTONS -->
+
+        <div class="buttons">
+          <button type="button" id="backBtn">← Back</button>
+
+          <button type="button" id="continueBtn">Continue →</button>
+        </div>
+
+        <p class="footer-text">
+          Your companion, your preferences, your experience.
+        </p>
+      </section>
+    </main>
+
+    <script src="index.js"></script>
+  </body>
+</html>
