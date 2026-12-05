@@ -73,12 +73,8 @@ async function checkProfile() {
     user.lastName &&
     user.dateOfBirth &&
     user.gender &&
-    user.selectedCompanions?.length > 0 &&
-    user.companionName &&
-    user.companionPersonality?.length > 0 &&
-    user.communicationStyle,
+    user.selectedCompanions?.length > 0,
   );
-
   return completed;
 }
 

@@ -4,7 +4,7 @@
 
 const API_URL = "https://buddies-6c8q.onrender.com/api/accounts";
 
-const DASHBOARD_URL = "https://buddies-theta.vercel.app/DASHBOARD/index.html";
+const PERSONALISATION_URL = "../SHOW SIGNUP/index.html";
 
 // ==========================================
 // GET SAVED INFORMATION
@@ -32,10 +32,6 @@ try {
 // ==========================================
 
 document.getElementById("email").textContent = email || "Not provided";
-
-// ==========================================
-// DISPLAY PERSONAL INFORMATION
-// ==========================================
 
 document.getElementById("firstName").textContent = firstName || "Not provided";
 
@@ -225,7 +221,7 @@ createBtn.addEventListener("click", async () => {
       throw new Error(registerResult.message || "Account creation failed.");
     }
 
-    // SAVE PROFILE
+    // SAVE BASIC PROFILE
 
     const profileResponse = await fetch(`${API_URL}/save-profile/`, {
       method: "POST",
@@ -249,13 +245,13 @@ createBtn.addEventListener("click", async () => {
       throw new Error(profileResult.message || "Could not save your profile.");
     }
 
-    // SUCCESS
+    // ========================================
+    // SUCCESS - CONTINUE TO PERSONALISATION
+    // ========================================
 
-    sessionStorage.removeItem("password");
+    createBtn.textContent = "Opening personalisation...";
 
-    createBtn.textContent = "Opening dashboard...";
-
-    window.location.assign(DASHBOARD_URL);
+    window.location.assign(PERSONALISATION_URL);
   } catch (error) {
     console.error("SIGNUP ERROR:", error);
 
