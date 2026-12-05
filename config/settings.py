@@ -199,7 +199,6 @@ CORS_ALLOWED_ORIGINS = [
 
 CORS_ALLOW_CREDENTIALS = True
 
-
 # ==========================================
 # CSRF
 # ==========================================
@@ -210,6 +209,14 @@ CSRF_TRUSTED_ORIGINS = [
     "https://buddies-theta.vercel.app",
 ]
 
+CSRF_COOKIE_SECURE = not DEBUG
+SESSION_COOKIE_SECURE = not DEBUG
+
+CSRF_COOKIE_SAMESITE = "None" if not DEBUG else "Lax"
+SESSION_COOKIE_SAMESITE = "None" if not DEBUG else "Lax"
+
+# Allow the frontend to send the CSRF cookie
+CSRF_COOKIE_HTTPONLY = False
 
 # Cross-site cookies for Vercel frontend + Render backend
 CSRF_COOKIE_SECURE = not DEBUG
