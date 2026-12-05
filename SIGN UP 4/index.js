@@ -49,52 +49,52 @@ const companionImage = document.getElementById("companionImage");
 const companionDetails = {
   "Male Friend": {
     description: "A friendly buddy to chat with.",
-    image: "../SIGN UP 3/Img/male-friend.jpg",
+    image: "../SIGN%20%20UP%203/Img/",
   },
 
   "Female Friend": {
     description: "A supportive friend who listens.",
-    image: "../SIGN UP 3/Img/female-friend.jpg",
+    image: "../SIGN%20%20UP%203/Img/",
   },
 
   "Mother Figure": {
     description: "A caring and nurturing companion.",
-    image: "../SIGN UP 3/Img/mother.jpg",
+    image: "../SIGN%20%20UP%203/Img/",
   },
 
   "Father Figure": {
     description: "A supportive and guiding companion.",
-    image: "../SIGN UP 3/Img/father.jpg",
+    image: "../SIGN%20%20UP%203/Img/",
   },
 
   Guardian: {
     description: "A reassuring and dependable companion.",
-    image: "../SIGN UP 3/Img/guardian.png",
+    image: "../SIGN%20%20UP%203/Img/",
   },
 
   Grandparent: {
     description: "A patient and thoughtful companion.",
-    image: "../SIGN UP 3/Img/grandparent.jpg",
+    image: "../SIGN%20%20UP%203/Img/",
   },
 
   "Financial Coach": {
     description: "Learn budgeting and financial literacy.",
-    image: "../SIGN UP 3/Img/financial.jpg",
+    image: "../SIGN%20%20UP%203/Img/",
   },
 
   Motivator: {
     description: "Encouragement for your goals and growth.",
-    image: "../SIGN UP 3/Img/motivator.jpg",
+    image: "../SIGN%20%20UP%203/Img/",
   },
 
   "AI Assistant": {
     description: "Your intelligent everyday assistant.",
-    image: "../SIGN UP 3/Img/ai-robot.png",
+    image: "../SIGN%20%20UP%203/Img/",
   },
 
   "Custom AI": {
     description: "Create a companion that suits you.",
-    image: "../SIGN UP 3/Img/custom-ai.png",
+    image: "../SIGN%20%20UP%203/Img/",
   },
 };
 
