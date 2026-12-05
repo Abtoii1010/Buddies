@@ -2,13 +2,20 @@
 // BUDDIES - FINAL SIGNUP REVIEW
 // ==========================================
 
+const API_URL = "https://buddies-6c8q.onrender.com/api/accounts";
+
+const DASHBOARD_URL = "https://buddies-theta.vercel.app/DASHBOARD/index.html";
+
+// ==========================================
 // GET SAVED INFORMATION
+// ==========================================
 
 const email = sessionStorage.getItem("email") || "";
 const firstName = sessionStorage.getItem("firstName") || "";
 const lastName = sessionStorage.getItem("lastName") || "";
 const dob = sessionStorage.getItem("dateOfBirth") || "";
 const gender = sessionStorage.getItem("gender") || "";
+const password = sessionStorage.getItem("password") || "";
 
 let selectedCompanions = [];
 
@@ -39,7 +46,7 @@ document.getElementById("dob").textContent = dob || "Not provided";
 document.getElementById("gender").textContent = gender || "Not provided";
 
 // ==========================================
-// DISPLAY COMPANION
+// COMPANION INFORMATION
 // ==========================================
 
 const companionName = document.getElementById("companionName");
@@ -118,6 +125,8 @@ if (selectedCompanion && companionDetails[selectedCompanion]) {
 const terms = document.getElementById("terms");
 const createBtn = document.getElementById("createBtn");
 
+createBtn.disabled = !terms.checked;
+
 terms.addEventListener("change", () => {
   createBtn.disabled = !terms.checked;
 });
@@ -145,14 +154,114 @@ document.getElementById("backBtn").addEventListener("click", () => {
 });
 
 // ==========================================
+// GET CSRF TOKEN
+// ==========================================
+
+async function getCSRFToken() {
+  const response = await fetch(`${API_URL}/csrf/`, {
+    credentials: "include",
+  });
+
+  if (!response.ok) {
+    throw new Error("Could not connect to Buddies server.");
+  }
+
+  const data = await response.json();
+
+  if (!data.csrfToken) {
+    throw new Error("Security token missing.");
+  }
+
+  return data.csrfToken;
+}
+
+// ==========================================
 // CREATE ACCOUNT
 // ==========================================
 
-createBtn.addEventListener("click", () => {
+createBtn.addEventListener("click", async () => {
   if (!terms.checked) {
     alert("Please agree to the Terms of Service.");
     return;
   }
 
-  alert("Review completed. Ready for account creation!");
+  if (
+    !email ||
+    !password ||
+    !firstName ||
+    !lastName ||
+    !dob ||
+    !gender ||
+    !selectedCompanion
+  ) {
+    alert("Some information is missing. Please review your signup.");
+    return;
+  }
+
+  createBtn.disabled = true;
+  createBtn.textContent = "Creating account...";
+
+  try {
+    const csrfToken = await getCSRFToken();
+
+    // REGISTER ACCOUNT
+
+    const registerResponse = await fetch(`${API_URL}/register/`, {
+      method: "POST",
+      credentials: "include",
+      headers: {
+        "Content-Type": "application/json",
+        "X-CSRFToken": csrfToken,
+      },
+      body: JSON.stringify({
+        email,
+        password,
+      }),
+    });
+
+    const registerResult = await registerResponse.json();
+
+    if (!registerResponse.ok || !registerResult.success) {
+      throw new Error(registerResult.message || "Account creation failed.");
+    }
+
+    // SAVE PROFILE
+
+    const profileResponse = await fetch(`${API_URL}/save-profile/`, {
+      method: "POST",
+      credentials: "include",
+      headers: {
+        "Content-Type": "application/json",
+        "X-CSRFToken": csrfToken,
+      },
+      body: JSON.stringify({
+        firstName,
+        lastName,
+        dateOfBirth: dob,
+        gender,
+        selectedCompanions,
+      }),
+    });
+
+    const profileResult = await profileResponse.json();
+
+    if (!profileResponse.ok || !profileResult.success) {
+      throw new Error(profileResult.message || "Could not save your profile.");
+    }
+
+    // SUCCESS
+
+    sessionStorage.removeItem("password");
+
+    createBtn.textContent = "Opening dashboard...";
+
+    window.location.assign(DASHBOARD_URL);
+  } catch (error) {
+    console.error("SIGNUP ERROR:", error);
+
+    alert(error.message);
+
+    createBtn.disabled = false;
+    createBtn.textContent = "Create Account";
+  }
 });
