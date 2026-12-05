@@ -286,14 +286,19 @@ createBtn.addEventListener("click", async () => {
   createBtn.textContent = "Creating account...";
 
   try {
+    // GET INITIAL CSRF TOKEN
     const csrfToken = await getCSRFToken();
 
+    // CREATE ACCOUNT OR RECOVER EXISTING ACCOUNT
     await createOrRecoverAccount(csrfToken);
+
+    // GET A FRESH CSRF TOKEN AFTER LOGIN
+    const freshCSRFToken = await getCSRFToken();
 
     createBtn.textContent = "Saving your profile...";
 
-    await saveBasicProfile(csrfToken);
-
+    // SAVE BASIC PROFILE
+    await saveBasicProfile(freshCSRFToken);
     createBtn.textContent = "Opening personalisation...";
 
     window.location.assign(PERSONALISATION_URL);
