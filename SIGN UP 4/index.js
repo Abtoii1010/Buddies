@@ -49,52 +49,52 @@ const companionImage = document.getElementById("companionImage");
 const companionDetails = {
   "Male Friend": {
     description: "A friendly buddy to chat with.",
-    image: "../SIGN%20%20UP%203/Img/",
+    image: "../SIGN%20%20UP%203/Img/male-friend.jpg",
   },
 
   "Female Friend": {
     description: "A supportive friend who listens.",
-    image: "../SIGN%20%20UP%203/Img/",
+    image: "../SIGN%20%20UP%203/Img/female-friend.jpg",
   },
 
   "Mother Figure": {
     description: "A caring and nurturing companion.",
-    image: "../SIGN%20%20UP%203/Img/",
+    image: "../SIGN%20%20UP%203/Img/mother.jpg",
   },
 
   "Father Figure": {
     description: "A supportive and guiding companion.",
-    image: "../SIGN%20%20UP%203/Img/",
+    image: "../SIGN%20%20UP%203/Img/father.jpg",
   },
 
   Guardian: {
     description: "A reassuring and dependable companion.",
-    image: "../SIGN%20%20UP%203/Img/",
+    image: "../SIGN%20%20UP%203/Img/guardian.png",
   },
 
   Grandparent: {
     description: "A patient and thoughtful companion.",
-    image: "../SIGN%20%20UP%203/Img/",
+    image: "../SIGN%20%20UP%203/Img/grandparent.jpg",
   },
 
   "Financial Coach": {
     description: "Learn budgeting and financial literacy.",
-    image: "../SIGN%20%20UP%203/Img/",
+    image: "../SIGN%20%20UP%203/Img/financial.jpg",
   },
 
   Motivator: {
     description: "Encouragement for your goals and growth.",
-    image: "../SIGN%20%20UP%203/Img/",
+    image: "../SIGN%20%20UP%203/Img/motivator.jpg",
   },
 
   "AI Assistant": {
     description: "Your intelligent everyday assistant.",
-    image: "../SIGN%20%20UP%203/Img/",
+    image: "../SIGN%20%20UP%203/Img/ai-robot.png",
   },
 
   "Custom AI": {
     description: "Create a companion that suits you.",
-    image: "../SIGN%20%20UP%203/Img/",
+    image: "../SIGN%20%20UP%203/Img/custom-ai.png",
   },
 };
 
@@ -141,7 +141,7 @@ document.querySelectorAll(".edit-btn").forEach((button) => {
 // ==========================================
 
 document.getElementById("backBtn").addEventListener("click", () => {
-  window.location.href = "../SIGN UP 3/index.html";
+  window.location.href = "../SIGN%20%20UP%203/index.html";
 });
 
 // ==========================================
