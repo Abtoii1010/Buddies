@@ -1,436 +1,119 @@
 // ==========================================
-// BUDDIES - CHAT SYSTEM WITH SAVED HISTORY
+// BUDDIES - DJANGO CHAT SYSTEM
 // ==========================================
 
-// 1. COMPANION INFORMATION
+const API_URL = "http://127.0.0.1:8000/api/accounts/";
 
-const companionName =
-  sessionStorage.getItem("companionCustomName") || "Your Buddy";
+let currentUser = null;
+let activeConversationId = null;
+let isSending = false;
 
-const companionPersonality = JSON.parse(
-  sessionStorage.getItem("companionPersonality") || "[]",
-);
+// HTML ELEMENTS
 
-const communicationStyle =
-  sessionStorage.getItem("communicationStyle") || "Casual and natural";
+const messagesContainer = document.getElementById("messages");
+const messageForm = document.getElementById("messageForm");
+const messageInput = document.getElementById("messageInput");
+const sendBtn = document.getElementById("sendBtn");
 
-const customInstructions = sessionStorage.getItem("customInstructions") || "";
+// ==========================================
+// CSRF TOKEN
+// ==========================================
 
-let selectedCompanions = [];
+function getCSRFToken() {
+  const cookie = document.cookie
+    .split("; ")
+    .find((row) => row.startsWith("csrftoken="));
 
-try {
-  selectedCompanions = JSON.parse(
-    sessionStorage.getItem("selectedCompanions") || "[]",
-  );
-} catch (error) {
-  selectedCompanions = [];
-}
-
-let companionType = selectedCompanions[0] || "Friend";
-
-if (typeof companionType === "object" && companionType !== null) {
-  companionType =
-    companionType.name || companionType.type || companionType.title || "Friend";
-}
-
-// 2. COMPANION IMAGES
-
-const companionImages = {
-  "male friend": "../SIGN  UP 3/Img/male-friend.jpg",
-  "female friend": "../SIGN  UP 3/Img/female-friend.jpg",
-  "mother figure": "../SIGN  UP 3/Img/mother.jpg",
-  "father figure": "../SIGN  UP 3/Img/father.jpg",
-  guardian: "../SIGN  UP 3/Img/guardian.png",
-  grandparent: "../SIGN  UP 3/Img/grandparent.jpg",
-  "financial coach": "../SIGN  UP 3/Img/financial.jpg",
-  motivator: "../SIGN  UP 3/Img/motivator.jpg",
-  "ai assistant": "../SIGN  UP 3/Img/ai-robot.png",
-  "custom ai": "../SIGN  UP 3/Img/custom-ai.png",
-};
-
-function getCompanionImage() {
-  return (
-    companionImages[String(companionType).toLowerCase()] ||
-    "../SIGN  UP 3/Img/male-friend.jpg"
-  );
-}
-
-// 3. DISPLAY COMPANION DETAILS
-
-const companionImage = getCompanionImage();
-
-["companionImage", "headerImage", "welcomeImage"].forEach((id) => {
-  const element = document.getElementById(id);
-
-  if (element) {
-    element.src = companionImage;
-  }
-});
-
-["companionName", "headerName", "welcomeName"].forEach((id) => {
-  const element = document.getElementById(id);
-
-  if (element) {
-    element.textContent = companionName;
-  }
-});
-
-const typeElement = document.getElementById("companionType");
-
-if (typeElement) {
-  typeElement.textContent = companionType;
+  return cookie ? cookie.split("=")[1] : "";
 }
 
 // ==========================================
-// 4. CONVERSATION STORAGE
+// API REQUEST
 // ==========================================
 
-const STORAGE_KEY = "buddiesConversations";
-const ACTIVE_CHAT_KEY = "buddiesActiveConversation";
-
-let conversations = [];
-
-try {
-  conversations = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
-
-  if (!Array.isArray(conversations)) {
-    conversations = [];
-  }
-} catch (error) {
-  conversations = [];
-}
-
-// Generate a unique conversation ID
-
-function generateConversationId() {
-  return Date.now().toString() + Math.random().toString(36).substring(2, 9);
-}
-
-// Get the active conversation
-
-let activeConversationId = localStorage.getItem(ACTIVE_CHAT_KEY);
-
-let activeConversation = conversations.find(
-  (conversation) => conversation.id === activeConversationId,
-);
-
-// Create a new conversation if none exists
-
-if (!activeConversation) {
-  activeConversation = {
-    id: generateConversationId(),
-    title: "New Conversation",
-    messages: [],
-    updatedAt: new Date().toISOString(),
-  };
-
-  conversations.push(activeConversation);
-
-  activeConversationId = activeConversation.id;
-}
-
-// Save conversations to localStorage
-
-function saveConversations() {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(conversations));
-
-    localStorage.setItem(ACTIVE_CHAT_KEY, activeConversationId);
-  } catch (error) {
-    console.error("Could not save conversations:", error);
-  }
-}
-
-// Get current conversation messages
-
-let conversationHistory = activeConversation.messages;
-
-// ==========================================
-// 5. RESTORE PREVIOUS MESSAGES
-// ==========================================
-
-function restoreConversation() {
-  const messagesContainer = document.getElementById("messages");
-
-  if (!messagesContainer) return;
-
-  // Remove the welcome screen if there are saved messages
-
-  if (conversationHistory.length > 0) {
-    const welcome = messagesContainer.querySelector(".welcome-message");
-
-    if (welcome) {
-      welcome.remove();
-    }
-  }
-
-  // Display saved messages
-
-  conversationHistory.forEach((message) => {
-    addMessage(message.text, message.sender);
+async function apiRequest(endpoint, options = {}) {
+  const response = await fetch(API_URL + endpoint, {
+    credentials: "include",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      "X-CSRFToken": getCSRFToken(),
+      ...options.headers,
+    },
   });
+
+  const result = await response.json();
+
+  if (!response.ok) {
+    throw new Error(result.message || "Something went wrong.");
+  }
+
+  return result;
 }
 
 // ==========================================
-// 6. LANGUAGE DETECTION
+// DISPLAY COMPANION
 // ==========================================
 
-function detectLanguage(message) {
-  const text = message.toLowerCase();
+function displayCompanion(user) {
+  const companionName = user.companionName || "Your Buddy";
 
-  const pidginWords = [
-    "wetin",
-    "dey",
-    "abi",
-    "wahala",
-    "abeg",
-    "una",
-    "sef",
-    "no be",
-    "how far",
-    "shey",
-    "oga",
-    "gist",
-    "make i",
-    "e be like",
-    "i no sabi",
-    "na",
-    "chop",
-    "oya",
-  ];
+  let companionType = user.selectedCompanions?.[0] || "Friend";
 
-  return pidginWords.some((word) => text.includes(word)) ? "pidgin" : "english";
-}
+  if (typeof companionType === "object" && companionType !== null) {
+    companionType =
+      companionType.name ||
+      companionType.type ||
+      companionType.title ||
+      "Friend";
+  }
 
-// ==========================================
-// 7. PERSONALITY SETTINGS
-// ==========================================
-
-function getPersonality() {
-  return companionPersonality.map((item) => String(item).toLowerCase());
-}
-
-function getCustomPreferences() {
-  const instructions = customInstructions.toLowerCase();
-
-  return {
-    funny: instructions.includes("funny"),
-
-    short:
-      instructions.includes("short answer") ||
-      instructions.includes("keep it short"),
-
-    detailed: instructions.includes("detailed"),
-
-    pidgin: instructions.includes("pidgin"),
+  const companionImages = {
+    "male friend": "../SIGN  UP 3/Img/male-friend.jpg",
+    "female friend": "../SIGN  UP 3/Img/female-friend.jpg",
+    "mother figure": "../SIGN  UP 3/Img/mother.jpg",
+    "father figure": "../SIGN  UP 3/Img/father.jpg",
+    guardian: "../SIGN  UP 3/Img/guardian.png",
+    grandparent: "../SIGN  UP 3/Img/grandparent.jpg",
+    "financial coach": "../SIGN  UP 3/Img/financial.jpg",
+    motivator: "../SIGN  UP 3/Img/motivator.jpg",
+    "ai assistant": "../SIGN  UP 3/Img/ai-robot.png",
+    "custom ai": "../SIGN  UP 3/Img/custom-ai.png",
   };
+
+  const image =
+    companionImages[String(companionType).toLowerCase()] ||
+    "../SIGN  UP 3/Img/male-friend.jpg";
+
+  ["companionName", "headerName", "welcomeName"].forEach((id) => {
+    const element = document.getElementById(id);
+
+    if (element) {
+      element.textContent = companionName;
+    }
+  });
+
+  ["companionImage", "headerImage", "welcomeImage"].forEach((id) => {
+    const element = document.getElementById(id);
+
+    if (element) {
+      element.src = image;
+    }
+  });
+
+  const typeElement = document.getElementById("companionType");
+
+  if (typeElement) {
+    typeElement.textContent = companionType;
+  }
 }
 
 // ==========================================
-// 8. SIMULATED AI RESPONSE
+// DISPLAY MESSAGE
 // ==========================================
 
-function generateResponse(userMessage) {
-  const message = userMessage.toLowerCase().trim();
-
-  const language = detectLanguage(userMessage);
-
-  const personality = getPersonality();
-
-  const preferences = getCustomPreferences();
-
-  let response = "";
-
-  const previousUserMessages = conversationHistory.filter(
-    (item) => item.sender === "user",
-  );
-
-  const previousUserMessage =
-    previousUserMessages.length > 1
-      ? previousUserMessages[previousUserMessages.length - 2].text
-      : "";
-
-  // GREETINGS
-
-  if (
-    message.includes("hello") ||
-    message.includes("hi") ||
-    message.includes("hey") ||
-    message.includes("how far") ||
-    message === "good morning" ||
-    message === "good afternoon" ||
-    message === "good evening"
-  ) {
-    response =
-      language === "pidgin"
-        ? "How far! 😄 How you dey today?"
-        : "Hey! 😊 It's nice to hear from you. How are you doing today?";
-  }
-
-  // SADNESS
-  else if (
-    message.includes("sad") ||
-    message.includes("unhappy") ||
-    message.includes("lonely") ||
-    message.includes("cry") ||
-    message.includes("bad day")
-  ) {
-    response =
-      language === "pidgin"
-        ? "Ah, sorry about that. Wetin happen? You fit tell me what's going on."
-        : "I'm sorry you're feeling this way. Do you want to tell me what happened?";
-  }
-
-  // HAPPINESS
-  else if (
-    message.includes("happy") ||
-    message.includes("excited") ||
-    message.includes("great news") ||
-    message.includes("i did it") ||
-    message.includes("i passed")
-  ) {
-    response =
-      language === "pidgin"
-        ? "Omo! That's wonderful! 😄 Tell me more!"
-        : "That's wonderful news! 😄 I'm glad things are going well. Tell me more!";
-  }
-
-  // SCHOOL AND STUDY
-  else if (
-    message.includes("school") ||
-    message.includes("study") ||
-    message.includes("exam") ||
-    message.includes("homework") ||
-    message.includes("chemistry") ||
-    message.includes("physics") ||
-    message.includes("mathematics")
-  ) {
-    response =
-      language === "pidgin"
-        ? "No wahala. Which part you dey struggle with? Make we break am down together."
-        : "We can work through that together. Which particular topic are you finding difficult?";
-  }
-
-  // STRESS
-  else if (
-    message.includes("stress") ||
-    message.includes("tired") ||
-    message.includes("overwhelmed") ||
-    message.includes("confused")
-  ) {
-    response =
-      language === "pidgin"
-        ? "I understand. Sometimes everything fit just feel like too much. Wetin dey worry you most?"
-        : "That sounds like a lot to deal with. Let's take it one step at a time. What's troubling you most?";
-  }
-
-  // THANK YOU
-  else if (
-    message.includes("thank you") ||
-    message.includes("thanks") ||
-    message.includes("thank u")
-  ) {
-    response =
-      language === "pidgin"
-        ? "You welcome! Anytime. 😊"
-        : "You're very welcome! 😊";
-  }
-
-  // GOODBYE
-  else if (
-    message.includes("bye") ||
-    message.includes("goodbye") ||
-    message.includes("see you later")
-  ) {
-    response =
-      language === "pidgin"
-        ? "No wahala. Take care of yourself! 👋"
-        : "Take care! It was nice chatting with you. 👋";
-  }
-
-  // FOLLOW-UP QUESTIONS
-  else if (
-    message.includes("why") ||
-    message.includes("how") ||
-    message.includes("what do you mean") ||
-    message.includes("explain")
-  ) {
-    response =
-      language === "pidgin"
-        ? "Make I understand you well. Which part you want make I explain?"
-        : "Let me make sure I understand you. Which part would you like me to explain?";
-  }
-
-  // CONTEXTUAL RESPONSE
-  else if (previousUserMessage !== "") {
-    response =
-      language === "pidgin"
-        ? "I hear you. Tell me more about that. I wan understand better."
-        : "I hear you. Can you tell me a little more about that? I'd like to understand better.";
-  }
-
-  // DEFAULT RESPONSE
-  else {
-    response =
-      language === "pidgin"
-        ? "I dey listen. Tell me more about wetin dey your mind."
-        : "I'm listening. Tell me more about what's on your mind.";
-  }
-
-  // PERSONALITY ADJUSTMENTS
-
-  if (personality.includes("funny") || preferences.funny) {
-    response += " 😄";
-  }
-
-  if (personality.includes("motivational")) {
-    response +=
-      language === "pidgin"
-        ? " No give up. One step at a time!"
-        : " Remember, you can take things one step at a time. Keep going!";
-  }
-
-  if (personality.includes("thoughtful")) {
-    response +=
-      language === "pidgin"
-        ? " I wan hear more about how you feel."
-        : " I'd like to understand how this makes you feel.";
-  }
-
-  // COMMUNICATION STYLE
-
-  if (communicationStyle === "Friendly and expressive") {
-    response += " 😊";
-  }
-
-  if (communicationStyle === "Calm and gentle") {
-    response = response.replace(/!/g, ".");
-  }
-
-  if (communicationStyle === "Short and straightforward" || preferences.short) {
-    response = response.split(".")[0];
-  }
-
-  if (communicationStyle === "Detailed explanations" || preferences.detailed) {
-    response +=
-      language === "pidgin"
-        ? " You fit tell me more so we fit understand the matter properly."
-        : " Feel free to share more details so we can understand the situation better.";
-  }
-
-  return response;
-}
-
-// ==========================================
-// 9. DISPLAY MESSAGES
-// ==========================================
-
-function addMessage(text, sender) {
-  const messagesContainer = document.getElementById("messages");
-
+function addMessage(content, role) {
   if (!messagesContainer) return;
-
-  // Remove welcome screen when chat begins
 
   const welcome = messagesContainer.querySelector(".welcome-message");
 
@@ -438,192 +121,260 @@ function addMessage(text, sender) {
     welcome.remove();
   }
 
-  const messageElement = document.createElement("div");
+  const message = document.createElement("div");
 
-  messageElement.classList.add("message", sender);
+  message.classList.add("message");
 
-  const textElement = document.createElement("p");
+  message.classList.add(role === "user" ? "user-message" : "bot-message");
 
-  textElement.textContent = text;
+  const paragraph = document.createElement("p");
 
-  messageElement.appendChild(textElement);
+  paragraph.textContent = content;
 
-  messagesContainer.appendChild(messageElement);
+  message.appendChild(paragraph);
 
-  messagesContainer.scrollTop = messagesContainer.scrollHeight;
-}
-
-// ==========================================
-// 10. TYPING INDICATOR
-// ==========================================
-
-function showTypingIndicator() {
-  const messagesContainer = document.getElementById("messages");
-
-  if (!messagesContainer) return;
-
-  const typingElement = document.createElement("div");
-
-  typingElement.classList.add("typing-indicator");
-
-  typingElement.id = "typingIndicator";
-
-  typingElement.innerHTML = `
-    <span></span>
-    <span></span>
-    <span></span>
-  `;
-
-  messagesContainer.appendChild(typingElement);
+  messagesContainer.appendChild(message);
 
   messagesContainer.scrollTop = messagesContainer.scrollHeight;
 }
 
-function hideTypingIndicator() {
-  const typingElement = document.getElementById("typingIndicator");
+// ==========================================
+// LOAD USER
+// ==========================================
 
-  if (typingElement) {
-    typingElement.remove();
-  }
+async function loadUser() {
+  const result = await apiRequest("me/");
+
+  currentUser = result.user;
+
+  displayCompanion(currentUser);
+
+  console.log("Logged-in user:", currentUser.email);
 }
 
 // ==========================================
-// 11. UPDATE CONVERSATION TITLE
+// CREATE NEW CONVERSATION
 // ==========================================
 
-function updateConversationTitle(userMessage) {
-  if (activeConversation.title === "New Conversation") {
-    activeConversation.title =
-      userMessage.length > 35
-        ? userMessage.substring(0, 35) + "..."
-        : userMessage;
-  }
+async function createNewConversation() {
+  const result = await apiRequest("conversations/create/", {
+    method: "POST",
+    body: JSON.stringify({}),
+  });
+
+  activeConversationId = result.conversation.id;
+
+  const storageKey = `buddiesActiveConversation_${currentUser.id}`;
+
+  localStorage.setItem(storageKey, String(activeConversationId));
+
+  console.log("New conversation created:", activeConversationId);
 }
 
 // ==========================================
-// 12. SEND AND SAVE MESSAGES
+// LOAD CONVERSATIONS
 // ==========================================
 
-const messageForm = document.getElementById("messageForm");
+async function loadConversations() {
+  const result = await apiRequest("conversations/");
 
-const messageInput = document.getElementById("messageInput");
+  const conversations = result.conversations;
 
-if (messageForm && messageInput) {
-  messageForm.addEventListener("submit", function (event) {
-    event.preventDefault();
+  const storageKey = `buddiesActiveConversation_${currentUser.id}`;
 
-    const userText = messageInput.value.trim();
+  const savedId = localStorage.getItem(storageKey);
 
-    if (!userText) return;
+  const urlParams = new URLSearchParams(window.location.search);
 
-    // Display user message
+  const requestedId = urlParams.get("conversation");
 
-    addMessage(userText, "user");
+  const startNew =
+    sessionStorage.getItem("buddiesStartNewConversation") === "true";
 
-    // Save user message
+  if (startNew) {
+    sessionStorage.removeItem("buddiesStartNewConversation");
 
-    conversationHistory.push({
-      sender: "user",
-      text: userText,
-    });
+    await createNewConversation();
+  } else {
+    let active = null;
 
-    updateConversationTitle(userText);
+    if (requestedId) {
+      active = conversations.find(
+        (conversation) => String(conversation.id) === requestedId,
+      );
+    } else if (savedId) {
+      active = conversations.find(
+        (conversation) => String(conversation.id) === savedId,
+      );
+    }
 
-    activeConversation.updatedAt = new Date().toISOString();
+    if (active) {
+      activeConversationId = active.id;
+    } else {
+      await createNewConversation();
+    }
+  }
 
-    saveConversations();
+  localStorage.setItem(storageKey, String(activeConversationId));
 
-    // Clear input
+  await loadMessages();
+}
+
+// ==========================================
+// LOAD MESSAGES
+// ==========================================
+
+async function loadMessages() {
+  const result = await apiRequest(
+    `conversations/${activeConversationId}/messages/`,
+  );
+
+  const messages = result.messages;
+
+  messagesContainer.innerHTML = "";
+
+  if (messages.length === 0) {
+    messagesContainer.innerHTML = `
+            <div class="welcome-message">
+                <div class="welcome-avatar">
+                    <img id="welcomeImage" alt="Companion">
+                </div>
+
+                <h2 id="welcomeName">Hello!</h2>
+
+                <p>I'm glad you're here. What's on your mind today?</p>
+            </div>
+        `;
+
+    displayCompanion(currentUser);
+
+    return;
+  }
+
+  messages.forEach((message) => {
+    addMessage(message.content, message.role);
+  });
+}
+
+// ==========================================
+// SEND MESSAGE
+// ==========================================
+// ==========================================
+// SEND MESSAGE
+// ==========================================
+
+async function sendMessage(event) {
+  event.preventDefault();
+
+  if (isSending) return;
+
+  const content = messageInput.value.trim();
+
+  if (!content) return;
+
+  isSending = true;
+  sendBtn.disabled = true;
+
+  let typing = null;
+
+  try {
+    // SEND MESSAGE TO DJANGO
+
+    const result = await apiRequest(
+      `conversations/${activeConversationId}/send/`,
+      {
+        method: "POST",
+        body: JSON.stringify({ content }),
+      },
+    );
+
+    // DISPLAY USER MESSAGE
+
+    addMessage(result.user_message.content, result.user_message.role);
 
     messageInput.value = "";
 
-    // Show typing animation
+    // TYPING INDICATOR
 
-    showTypingIndicator();
+    typing = document.createElement("div");
 
-    // Generate companion response
+    typing.className = "message bot-message typing-indicator";
 
-    setTimeout(function () {
-      hideTypingIndicator();
+    typing.innerHTML = "<p>Typing...</p>";
 
-      const reply = generateResponse(userText);
+    messagesContainer.appendChild(typing);
 
-      addMessage(reply, "bot");
+    messagesContainer.scrollTop = messagesContainer.scrollHeight;
 
-      // Save companion response
+    // SIMULATE THINKING TIME
 
-      conversationHistory.push({
-        sender: "bot",
-        text: reply,
-      });
+    await new Promise((resolve) => setTimeout(resolve, 1200));
 
-      activeConversation.updatedAt = new Date().toISOString();
+    typing.remove();
+    typing = null;
 
-      saveConversations();
-    }, 1200);
-  });
+    // DISPLAY COMPANION RESPONSE
+
+    addMessage(result.assistant_message.content, result.assistant_message.role);
+
+    console.log("Conversation saved successfully!");
+  } catch (error) {
+    if (typing) typing.remove();
+
+    console.error("Message error:", error);
+
+    alert(error.message);
+  } finally {
+    isSending = false;
+
+    sendBtn.disabled = false;
+
+    messageInput.focus();
+  }
 }
 
 // ==========================================
-// 13. BACK TO DASHBOARD
+// INITIALISE CHAT
 // ==========================================
 
-const backDashboard = document.getElementById("backDashboard");
+async function startChat() {
+  try {
+    await fetch(API_URL + "csrf/", {
+      credentials: "include",
+    });
 
-if (backDashboard) {
-  backDashboard.addEventListener("click", function () {
-    window.location.href = "../DASHBOARD/index.html";
-  });
+    await loadUser();
+
+    await loadConversations();
+
+    console.log("Buddies Chat loaded successfully!");
+  } catch (error) {
+    console.error("Chat initialization error:", error);
+
+    alert("Could not load your chat. Please log in again.");
+  }
 }
 
 // ==========================================
-// 14. UPGRADE BUTTON
+// BUTTON EVENTS
 // ==========================================
 
-const upgradeBtn = document.getElementById("upgradeBtn");
-
-if (upgradeBtn) {
-  upgradeBtn.addEventListener("click", function () {
-    alert("Premium features are coming soon!");
-  });
+if (messageForm) {
+  messageForm.addEventListener("submit", sendMessage);
 }
 
-// ==========================================
-// 15. MORE OPTIONS BUTTON
-// ==========================================
+document.getElementById("backDashboard")?.addEventListener("click", () => {
+  window.location.href = "../DASHBOARD/index.html";
+});
 
-const moreBtn = document.getElementById("moreBtn");
+document.getElementById("upgradeBtn")?.addEventListener("click", () => {
+  alert("Premium features are coming soon!");
+});
 
-if (moreBtn) {
-  moreBtn.addEventListener("click", function () {
-    alert("More chat options are coming soon!");
-  });
-}
+document.getElementById("moreBtn")?.addEventListener("click", () => {
+  alert("More chat options are coming soon!");
+});
 
-// ==========================================
-// 16. FEATURE ACCESS CHECK
-// ==========================================
+// START
 
-if (typeof canUseFeature === "function") {
-  console.log("AI Chat access:", canUseFeature("aiChat"));
-
-  console.log("Voice Chat access:", canUseFeature("voiceChat"));
-}
-
-// ==========================================
-// 17. RESTORE CHAT WHEN PAGE LOADS
-// ==========================================
-
-restoreConversation();
-
-// ==========================================
-// 18. CONFIRM CHAT IS READY
-// ==========================================
-
-console.log("Buddies Chat loaded successfully!");
-
-console.log("Companion:", companionName);
-
-console.log("Saved conversations:", conversations.length);
-
-console.log("Active conversation:", activeConversationId);
+startChat();

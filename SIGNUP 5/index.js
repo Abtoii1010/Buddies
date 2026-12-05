@@ -1,14 +1,26 @@
 // ==========================================
+// BUDDIES - COMPANION PERSONALISATION
+// ==========================================
+
+// ==========================================
 // GET SELECTED COMPANION
 // ==========================================
 
-const companions = JSON.parse(
-  sessionStorage.getItem("selectedCompanions") || "[]",
-);
+let companions = [];
+
+try {
+  companions = JSON.parse(sessionStorage.getItem("selectedCompanions") || "[]");
+} catch (error) {
+  console.error("Could not load selected companion:", error);
+}
 
 const characterType = companions[0] || "Your Companion";
 
-document.getElementById("characterType").textContent = characterType;
+const characterTypeElement = document.getElementById("characterType");
+
+if (characterTypeElement) {
+  characterTypeElement.textContent = characterType;
+}
 
 // ==========================================
 // COMPANION IMAGES
@@ -27,25 +39,17 @@ const companionImages = {
   "Custom AI": "custom-ai.png",
 };
 
-// ==========================================
-// DISPLAY CHARACTER IMAGE
-// ==========================================
-
 const characterImage = document.getElementById("characterImage");
 
-if (companionImages[characterType]) {
+if (characterImage && companionImages[characterType]) {
   characterImage.src = "../SIGN  UP 3/Img/" + companionImages[characterType];
 
   characterImage.style.display = "block";
 
   characterImage.onerror = function () {
-    console.log("Image failed to load:", characterImage.src);
+    console.error("Character image failed to load:", characterImage.src);
   };
-
-  characterImage.onload = function () {
-    console.log("Character image loaded successfully!");
-  };
-} else {
+} else if (characterImage) {
   characterImage.style.display = "none";
 }
 
@@ -62,6 +66,12 @@ const count = document.getElementById("count");
 const continueBtn = document.getElementById("continueBtn");
 
 const backBtn = document.getElementById("backBtn");
+
+// CHECK REQUIRED HTML ELEMENTS
+
+if (!nameInput || !instructionInput || !count || !continueBtn || !backBtn) {
+  console.error("Some required HTML elements are missing.");
+}
 
 // ==========================================
 // RESTORE SAVED INFORMATION
@@ -136,29 +146,29 @@ continueBtn.addEventListener("click", async function (event) {
 
   const instructions = instructionInput.value.trim();
 
+  // ========================================
   // VALIDATION
+  // ========================================
 
   if (!companionName) {
     alert("Please give your companion a name.");
-
     nameInput.focus();
-
     return;
   }
 
   if (personality.length === 0) {
     alert("Please select at least one personality.");
-
     return;
   }
 
   if (!communication) {
     alert("Please choose a communication style.");
-
     return;
   }
 
-  // SAVE PREFERENCES IN SESSION STORAGE
+  // ========================================
+  // SAVE TO SESSION STORAGE
+  // ========================================
 
   sessionStorage.setItem("companionCustomName", companionName);
 
@@ -168,50 +178,38 @@ continueBtn.addEventListener("click", async function (event) {
 
   sessionStorage.setItem("customInstructions", instructions);
 
-  // COLLECT ALL USER INFORMATION
-
-  let selectedCompanions = [];
-
-  try {
-    selectedCompanions = JSON.parse(
-      sessionStorage.getItem("selectedCompanions") || "[]",
-    );
-  } catch (error) {
-    selectedCompanions = [];
-  }
+  // ========================================
+  // COLLECT PROFILE INFORMATION
+  // ========================================
 
   const profileData = {
     firstName: sessionStorage.getItem("firstName") || "",
-
     lastName: sessionStorage.getItem("lastName") || "",
-
     dateOfBirth: sessionStorage.getItem("dateOfBirth") || "",
-
     gender: sessionStorage.getItem("gender") || "",
 
-    selectedCompanions: selectedCompanions,
+    selectedCompanions: companions,
 
     companionCustomName: companionName,
-
     companionPersonality: personality,
-
     communicationStyle: communication.value,
-
     customInstructions: instructions,
   };
 
-  // SEND PROFILE TO DJANGO
+  // ========================================
+  // SAVE PROFILE TO DJANGO
+  // ========================================
 
   try {
     continueBtn.disabled = true;
-
-    continueBtn.textContent = "Saving...";
+    continueBtn.textContent = "Saving Your Profile...";
 
     // GET CSRF TOKEN
 
     const csrfResponse = await fetch(
       "http://127.0.0.1:8000/api/accounts/csrf/",
       {
+        method: "GET",
         credentials: "include",
       },
     );
@@ -228,29 +226,27 @@ continueBtn.addEventListener("click", async function (event) {
       ?.split("=")[1];
 
     if (!csrfToken) {
-      throw new Error(
-        "Security token missing. Please refresh the page and try again.",
-      );
+      throw new Error("Security token missing. Please refresh and try again.");
     }
 
-    // POST PROFILE DATA
+    // SEND PROFILE TO DJANGO
 
     const response = await fetch(
       "http://127.0.0.1:8000/api/accounts/save-profile/",
       {
         method: "POST",
-
         credentials: "include",
 
         headers: {
           "Content-Type": "application/json",
-
-          "X-CSRFToken": csrfToken,
+          "X-CSRFToken": decodeURIComponent(csrfToken),
         },
 
         body: JSON.stringify(profileData),
       },
     );
+
+    // READ SERVER RESPONSE
 
     const result = await response.json();
 
@@ -258,13 +254,20 @@ continueBtn.addEventListener("click", async function (event) {
       throw new Error(result.message || "Your profile could not be saved.");
     }
 
-    // SUCCESS
+    // ========================================
+    // SUCCESS - OPEN DASHBOARD
+    // ========================================
+
     console.log("Profile saved successfully:", result);
 
-    console.log("ABOUT TO OPEN DASHBOARD");
+    console.log("Opening Buddies dashboard...");
 
-    window.location.replace("http://127.0.0.1:5500/DASHBOARD/index.html");
+    window.location.assign("http://127.0.0.1:5500/DASHBOARD/index.html");
   } catch (error) {
+    // ========================================
+    // ERROR HANDLING
+    // ========================================
+
     console.error("Profile saving error:", error);
 
     alert(error.message);
@@ -281,5 +284,11 @@ continueBtn.addEventListener("click", async function (event) {
 backBtn.addEventListener("click", function (event) {
   event.preventDefault();
 
-  window.location.href = "../SIGN UP 4/index.html";
+  window.location.href = "../SIGN  UP 4/index.html";
 });
+
+// ==========================================
+// INITIALISATION
+// ==========================================
+
+console.log("Buddies personalisation page loaded successfully.");

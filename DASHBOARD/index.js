@@ -155,11 +155,6 @@ document.getElementById("upgradeBtn")?.addEventListener("click", () => {
 // START CHAT BUTTON
 // ==========================================
 
-document.getElementById("startChatBtn")?.addEventListener("click", (event) => {
-  event.preventDefault();
-  alert("Your chat experience is coming soon!");
-});
-
 // ==========================================
 // NOTIFICATIONS
 // ==========================================

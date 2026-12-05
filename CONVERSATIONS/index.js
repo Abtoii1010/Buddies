@@ -1,47 +1,61 @@
 // ==========================================
-// BUDDIES - ALL CONVERSATIONS
+// BUDDIES - DJANGO CONVERSATION HISTORY
 // ==========================================
 
-const STORAGE_KEY = "buddiesConversations";
-const ACTIVE_CHAT_KEY = "buddiesActiveConversation";
+const API_URL = "http://127.0.0.1:8000/api/accounts/";
 
 const conversationList = document.getElementById("conversationList");
-
 const searchInput = document.getElementById("searchInput");
-
 const conversationCount = document.getElementById("conversationCount");
-
 const newChatBtn = document.getElementById("newChatBtn");
+const upgradeBtn = document.getElementById("upgradeBtn");
+
+let allConversations = [];
+let currentUser = null;
 
 // ==========================================
-// 1. GET SAVED CONVERSATIONS
+// API REQUEST
 // ==========================================
 
-function getConversations() {
-  try {
-    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
-    console.log("Dashboard conversations:", saved);
-    return Array.isArray(saved) ? saved : [];
-  } catch (error) {
-    console.error("Error loading conversations:", error);
+async function apiRequest(endpoint, options = {}) {
+  const response = await fetch(API_URL + endpoint, {
+    credentials: "include",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      "X-CSRFToken": getCSRFToken(),
+      ...options.headers,
+    },
+  });
 
-    return [];
+  const result = await response.json();
+
+  if (!response.ok) {
+    throw new Error(result.message || "Something went wrong.");
   }
+
+  return result;
 }
 
 // ==========================================
-// 2. SAVE CONVERSATIONS
+// CSRF TOKEN
 // ==========================================
 
-function saveConversations(conversations) {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(conversations));
+function getCSRFToken() {
+  const cookie = document.cookie
+    .split("; ")
+    .find((row) => row.startsWith("csrftoken="));
+
+  return cookie ? cookie.split("=")[1] : "";
 }
 
 // ==========================================
-// 3. FORMAT DATE
+// FORMAT DATE
 // ==========================================
 
 function formatDate(date) {
+  if (!date) return "Recently";
+
   const formattedDate = new Date(date);
 
   if (isNaN(formattedDate.getTime())) {
@@ -56,72 +70,104 @@ function formatDate(date) {
 }
 
 // ==========================================
-// 4. OPEN CONVERSATION
+// LOAD CONVERSATIONS
 // ==========================================
 
-function openConversation(id) {
-  localStorage.setItem(ACTIVE_CHAT_KEY, id);
+async function loadConversations() {
+  try {
+    await fetch(API_URL + "csrf/", {
+      credentials: "include",
+    });
 
-  window.location.href = "../CHAT/index.html";
+    const userResult = await apiRequest("me/");
+
+    currentUser = userResult.user;
+
+    const result = await apiRequest("conversations/");
+
+    allConversations = result.conversations || [];
+
+    displayConversations();
+
+    console.log("Conversations loaded:", allConversations);
+  } catch (error) {
+    console.error("Conversation loading error:", error);
+
+    conversationList.innerHTML = `
+            <div class="empty-state">
+                <span>⚠️</span>
+                <h3>Unable to load conversations</h3>
+                <p>Please check your login and connection.</p>
+            </div>
+        `;
+
+    conversationCount.textContent = "Unable to load";
+  }
 }
 
 // ==========================================
-// 5. DELETE CONVERSATION
+// OPEN CONVERSATION
 // ==========================================
 
-function deleteConversation(id) {
+function openConversation(id) {
+  const storageKey = `buddiesActiveConversation_${currentUser.id}`;
+
+  localStorage.setItem(storageKey, String(id));
+
+  sessionStorage.removeItem("buddiesStartNewConversation");
+
+  window.location.href = `../CHAT/index.html?conversation=${encodeURIComponent(id)}`;
+}
+
+// ==========================================
+// DELETE CONVERSATION
+// ==========================================
+
+async function deleteConversation(id) {
   const confirmed = confirm(
-    "Are you sure you want to delete this conversation?",
+    "Are you sure you want to permanently delete this conversation?",
   );
 
   if (!confirmed) return;
 
-  let conversations = getConversations();
+  try {
+    await apiRequest(`conversations/${id}/delete/`, {
+      method: "POST",
+      body: JSON.stringify({}),
+    });
 
-  conversations = conversations.filter(
-    (conversation) => conversation.id !== id,
-  );
+    allConversations = allConversations.filter(
+      (conversation) => String(conversation.id) !== String(id),
+    );
 
-  saveConversations(conversations);
+    displayConversations(searchInput.value);
 
-  // Clear active chat if deleted
+    console.log("Conversation deleted:", id);
+  } catch (error) {
+    console.error("Delete error:", error);
 
-  if (localStorage.getItem(ACTIVE_CHAT_KEY) === id) {
-    localStorage.removeItem(ACTIVE_CHAT_KEY);
+    alert(error.message);
   }
-
-  // Refresh page list
-
-  displayConversations(searchInput.value);
 }
 
 // ==========================================
-// 6. DISPLAY CONVERSATIONS
+// DISPLAY CONVERSATIONS
 // ==========================================
 
 function displayConversations(searchTerm = "") {
-  const conversations = getConversations();
-
   conversationList.innerHTML = "";
 
   const search = searchTerm.toLowerCase().trim();
 
-  // SEARCH FILTER
+  // SEARCH BY TITLE
 
-  const filteredConversations = conversations.filter((conversation) => {
+  const filteredConversations = allConversations.filter((conversation) => {
     const title = (conversation.title || "").toLowerCase();
 
-    const messages = Array.isArray(conversation.messages)
-      ? conversation.messages
-      : [];
+    // Search by title initially.
+    // Message-content search is added in the next section below.
 
-    const messageMatches = messages.some((message) =>
-      String(message.text || "")
-        .toLowerCase()
-        .includes(search),
-    );
-
-    return title.includes(search) || messageMatches;
+    return title.includes(search);
   });
 
   // SORT NEWEST FIRST
@@ -132,14 +178,13 @@ function displayConversations(searchTerm = "") {
 
   // UPDATE COUNT
 
-  conversationCount.textContent = `${filteredConversations.length} conversation(s)`;
+  conversationCount.textContent = `${filteredConversations.length} of ${allConversations.length} conversations`;
 
   // EMPTY STATE
 
   if (filteredConversations.length === 0) {
     conversationList.innerHTML = `
             <div class="empty-state">
-
                 <span>💬</span>
 
                 <h3>
@@ -153,14 +198,13 @@ function displayConversations(searchTerm = "") {
                         : "Start a conversation with your buddy to see it here."
                     }
                 </p>
-
             </div>
         `;
 
     return;
   }
 
-  // CREATE CARDS
+  // CREATE CONVERSATION CARDS
 
   filteredConversations.forEach((conversation) => {
     const card = document.createElement("div");
@@ -187,23 +231,15 @@ function displayConversations(searchTerm = "") {
 
     preview.className = "conversation-preview";
 
-    const messages = Array.isArray(conversation.messages)
-      ? conversation.messages
-      : [];
+    preview.textContent = "Open to view your messages.";
 
-    const lastMessage = messages[messages.length - 1];
-
-    preview.textContent = lastMessage
-      ? lastMessage.text || "Conversation started"
-      : "No messages yet.";
-
-    // BUTTON CONTAINER
+    // BUTTONS
 
     const buttons = document.createElement("div");
 
     buttons.className = "card-buttons";
 
-    // OPEN BUTTON
+    // OPEN
 
     const openButton = document.createElement("button");
 
@@ -215,7 +251,7 @@ function displayConversations(searchTerm = "") {
       openConversation(conversation.id);
     });
 
-    // DELETE BUTTON
+    // DELETE
 
     const deleteButton = document.createElement("button");
 
@@ -227,13 +263,9 @@ function displayConversations(searchTerm = "") {
       deleteConversation(conversation.id);
     });
 
-    // ADD BUTTONS
-
     buttons.appendChild(openButton);
 
     buttons.appendChild(deleteButton);
-
-    // BUILD CARD
 
     card.appendChild(title);
 
@@ -248,7 +280,7 @@ function displayConversations(searchTerm = "") {
 }
 
 // ==========================================
-// 7. SEARCH CONVERSATIONS
+// SEARCH
 // ==========================================
 
 if (searchInput) {
@@ -258,22 +290,20 @@ if (searchInput) {
 }
 
 // ==========================================
-// 8. NEW CHAT
+// NEW CHAT
 // ==========================================
 
 if (newChatBtn) {
   newChatBtn.addEventListener("click", function () {
-    localStorage.removeItem(ACTIVE_CHAT_KEY);
+    sessionStorage.setItem("buddiesStartNewConversation", "true");
 
     window.location.href = "../CHAT/index.html";
   });
 }
 
 // ==========================================
-// 9. UPGRADE BUTTON
+// UPGRADE BUTTON
 // ==========================================
-
-const upgradeBtn = document.getElementById("upgradeBtn");
 
 if (upgradeBtn) {
   upgradeBtn.addEventListener("click", function () {
@@ -282,9 +312,9 @@ if (upgradeBtn) {
 }
 
 // ==========================================
-// 10. INITIALISE
+// INITIALISE
 // ==========================================
 
-displayConversations();
+loadConversations();
 
-console.log("Buddies Conversations page loaded!");
+console.log("Buddies Conversation History loaded!");
