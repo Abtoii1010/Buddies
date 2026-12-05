@@ -4,7 +4,8 @@
 
 const API_URL = "https://buddies-6c8q.onrender.com/api/accounts";
 
-const PERSONALISATION_URL = "../SHOW SIGNUP/index.html";
+const PERSONALISATION_URL = "../SIGNUP%205/index.html";
+git;
 
 // ==========================================
 // GET SAVED INFORMATION
