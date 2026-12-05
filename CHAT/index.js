@@ -7,25 +7,16 @@ const API_URL = "https://buddies-6c8q.onrender.com/api/accounts/";
 let currentUser = null;
 let activeConversationId = null;
 let isSending = false;
+let csrfToken = "";
 
+// ==========================================
 // HTML ELEMENTS
+// ==========================================
 
 const messagesContainer = document.getElementById("messages");
 const messageForm = document.getElementById("messageForm");
 const messageInput = document.getElementById("messageInput");
 const sendBtn = document.getElementById("sendBtn");
-
-// ==========================================
-// CSRF TOKEN
-// ==========================================
-
-function getCSRFToken() {
-  const cookie = document.cookie
-    .split("; ")
-    .find((row) => row.startsWith("csrftoken="));
-
-  return cookie ? cookie.split("=")[1] : "";
-}
 
 // ==========================================
 // API REQUEST
@@ -37,7 +28,7 @@ async function apiRequest(endpoint, options = {}) {
     ...options,
     headers: {
       "Content-Type": "application/json",
-      "X-CSRFToken": getCSRFToken(),
+      "X-CSRFToken": csrfToken,
       ...options.headers,
     },
   });
@@ -235,16 +226,16 @@ async function loadMessages() {
 
   if (messages.length === 0) {
     messagesContainer.innerHTML = `
-            <div class="welcome-message">
-                <div class="welcome-avatar">
-                    <img id="welcomeImage" alt="Companion">
-                </div>
+      <div class="welcome-message">
+        <div class="welcome-avatar">
+          <img id="welcomeImage" alt="Companion">
+        </div>
 
-                <h2 id="welcomeName">Hello!</h2>
+        <h2 id="welcomeName">Hello!</h2>
 
-                <p>I'm glad you're here. What's on your mind today?</p>
-            </div>
-        `;
+        <p>I'm glad you're here. What's on your mind today?</p>
+      </div>
+    `;
 
     displayCompanion(currentUser);
 
@@ -256,9 +247,6 @@ async function loadMessages() {
   });
 }
 
-// ==========================================
-// SEND MESSAGE
-// ==========================================
 // ==========================================
 // SEND MESSAGE
 // ==========================================
@@ -278,8 +266,6 @@ async function sendMessage(event) {
   let typing = null;
 
   try {
-    // SEND MESSAGE TO DJANGO
-
     const result = await apiRequest(
       `conversations/${activeConversationId}/send/`,
       {
@@ -288,13 +274,9 @@ async function sendMessage(event) {
       },
     );
 
-    // DISPLAY USER MESSAGE
-
     addMessage(result.user_message.content, result.user_message.role);
 
     messageInput.value = "";
-
-    // TYPING INDICATOR
 
     typing = document.createElement("div");
 
@@ -306,14 +288,10 @@ async function sendMessage(event) {
 
     messagesContainer.scrollTop = messagesContainer.scrollHeight;
 
-    // SIMULATE THINKING TIME
-
     await new Promise((resolve) => setTimeout(resolve, 1200));
 
     typing.remove();
     typing = null;
-
-    // DISPLAY COMPANION RESPONSE
 
     addMessage(result.assistant_message.content, result.assistant_message.role);
 
@@ -339,9 +317,21 @@ async function sendMessage(event) {
 
 async function startChat() {
   try {
-    await fetch(API_URL + "csrf/", {
+    const csrfResponse = await fetch(API_URL + "csrf/", {
       credentials: "include",
     });
+
+    if (!csrfResponse.ok) {
+      throw new Error("Could not obtain security token.");
+    }
+
+    const csrfData = await csrfResponse.json();
+
+    csrfToken = csrfData.csrfToken;
+
+    if (!csrfToken) {
+      throw new Error("Security token not found.");
+    }
 
     await loadUser();
 
@@ -375,6 +365,8 @@ document.getElementById("moreBtn")?.addEventListener("click", () => {
   alert("More chat options are coming soon!");
 });
 
+// ==========================================
 // START
+// ==========================================
 
 startChat();

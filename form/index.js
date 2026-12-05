@@ -35,15 +35,15 @@ async function getCSRFToken() {
     throw new Error("Could not connect to Buddies server.");
   }
 
-  const cookie = document.cookie
-    .split("; ")
-    .find((item) => item.startsWith("csrftoken="));
+  const data = await response.json();
 
-  if (!cookie) {
+  const csrfToken = data.csrfToken;
+
+  if (!csrfToken) {
     throw new Error("Security token missing. Refresh the page.");
   }
 
-  return cookie.split("=")[1];
+  return csrfToken;
 }
 
 // =====================================
@@ -101,11 +101,7 @@ loginForm.addEventListener("submit", async (event) => {
   loginButton.textContent = "Logging in...";
 
   try {
-    // GET CSRF TOKEN
-
     const csrfToken = await getCSRFToken();
-
-    // SEND LOGIN REQUEST
 
     const response = await fetch(`${API_URL}/login/`, {
       method: "POST",
@@ -129,19 +125,13 @@ loginForm.addEventListener("submit", async (event) => {
       throw new Error(result.message || "Login failed.");
     }
 
-    // SAVE EMAIL
-
     sessionStorage.setItem("email", email);
 
     console.log("LOGIN SUCCESSFUL");
 
-    // CHECK PROFILE
-
     const completed = await checkProfile();
 
     console.log("PROFILE COMPLETED:", completed);
-
-    // REDIRECT
 
     if (completed) {
       loginButton.textContent = "Opening dashboard...";

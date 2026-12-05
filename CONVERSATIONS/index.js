@@ -12,6 +12,7 @@ const upgradeBtn = document.getElementById("upgradeBtn");
 
 let allConversations = [];
 let currentUser = null;
+let csrfToken = "";
 
 // ==========================================
 // API REQUEST
@@ -23,7 +24,7 @@ async function apiRequest(endpoint, options = {}) {
     ...options,
     headers: {
       "Content-Type": "application/json",
-      "X-CSRFToken": getCSRFToken(),
+      "X-CSRFToken": csrfToken,
       ...options.headers,
     },
   });
@@ -35,18 +36,6 @@ async function apiRequest(endpoint, options = {}) {
   }
 
   return result;
-}
-
-// ==========================================
-// CSRF TOKEN
-// ==========================================
-
-function getCSRFToken() {
-  const cookie = document.cookie
-    .split("; ")
-    .find((row) => row.startsWith("csrftoken="));
-
-  return cookie ? cookie.split("=")[1] : "";
 }
 
 // ==========================================
@@ -75,9 +64,21 @@ function formatDate(date) {
 
 async function loadConversations() {
   try {
-    await fetch(API_URL + "csrf/", {
+    const csrfResponse = await fetch(API_URL + "csrf/", {
       credentials: "include",
     });
+
+    if (!csrfResponse.ok) {
+      throw new Error("Could not obtain security token.");
+    }
+
+    const csrfData = await csrfResponse.json();
+
+    csrfToken = csrfData.csrfToken;
+
+    if (!csrfToken) {
+      throw new Error("Security token not found.");
+    }
 
     const userResult = await apiRequest("me/");
 
@@ -94,12 +95,12 @@ async function loadConversations() {
     console.error("Conversation loading error:", error);
 
     conversationList.innerHTML = `
-            <div class="empty-state">
-                <span>⚠️</span>
-                <h3>Unable to load conversations</h3>
-                <p>Please check your login and connection.</p>
-            </div>
-        `;
+      <div class="empty-state">
+        <span>⚠️</span>
+        <h3>Unable to load conversations</h3>
+        <p>Please check your login and connection.</p>
+      </div>
+    `;
 
     conversationCount.textContent = "Unable to load";
   }
@@ -159,65 +160,48 @@ function displayConversations(searchTerm = "") {
 
   const search = searchTerm.toLowerCase().trim();
 
-  // SEARCH BY TITLE
-
   const filteredConversations = allConversations.filter((conversation) => {
     const title = (conversation.title || "").toLowerCase();
 
-    // Search by title initially.
-    // Message-content search is added in the next section below.
-
     return title.includes(search);
   });
-
-  // SORT NEWEST FIRST
 
   filteredConversations.sort((a, b) => {
     return new Date(b.updatedAt) - new Date(a.updatedAt);
   });
 
-  // UPDATE COUNT
-
   conversationCount.textContent = `${filteredConversations.length} of ${allConversations.length} conversations`;
-
-  // EMPTY STATE
 
   if (filteredConversations.length === 0) {
     conversationList.innerHTML = `
-            <div class="empty-state">
-                <span>💬</span>
+      <div class="empty-state">
+        <span>💬</span>
 
-                <h3>
-                    ${search ? "No matching conversations" : "No conversations yet"}
-                </h3>
+        <h3>
+          ${search ? "No matching conversations" : "No conversations yet"}
+        </h3>
 
-                <p>
-                    ${
-                      search
-                        ? "Try another search term."
-                        : "Start a conversation with your buddy to see it here."
-                    }
-                </p>
-            </div>
-        `;
+        <p>
+          ${
+            search
+              ? "Try another search term."
+              : "Start a conversation with your buddy to see it here."
+          }
+        </p>
+      </div>
+    `;
 
     return;
   }
-
-  // CREATE CONVERSATION CARDS
 
   filteredConversations.forEach((conversation) => {
     const card = document.createElement("div");
 
     card.className = "conversation-card";
 
-    // TITLE
-
     const title = document.createElement("h3");
 
     title.textContent = conversation.title || "New Conversation";
-
-    // DATE
 
     const date = document.createElement("span");
 
@@ -225,21 +209,15 @@ function displayConversations(searchTerm = "") {
 
     date.textContent = formatDate(conversation.updatedAt);
 
-    // PREVIEW
-
     const preview = document.createElement("p");
 
     preview.className = "conversation-preview";
 
     preview.textContent = "Open to view your messages.";
 
-    // BUTTONS
-
     const buttons = document.createElement("div");
 
     buttons.className = "card-buttons";
-
-    // OPEN
 
     const openButton = document.createElement("button");
 
@@ -250,8 +228,6 @@ function displayConversations(searchTerm = "") {
     openButton.addEventListener("click", () => {
       openConversation(conversation.id);
     });
-
-    // DELETE
 
     const deleteButton = document.createElement("button");
 

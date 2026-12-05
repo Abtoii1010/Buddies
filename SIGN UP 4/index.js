@@ -38,14 +38,13 @@ signupForm.addEventListener("submit", async (event) => {
       throw new Error("Could not connect to the server.");
     }
 
-    const csrfToken = document.cookie
-      .split("; ")
-      .find((row) => row.startsWith("csrftoken="))
-      ?.split("=")[1];
+const csrfData = await csrfResponse.json();
 
-    if (!csrfToken) {
-      throw new Error("Security token not found.");
-    }
+const csrfToken = csrfData.csrfToken;
+
+if (!csrfToken) {
+  throw new Error("Security token not found.");
+}
 
     // REGISTER USER
 

@@ -38,10 +38,9 @@ signupForm.addEventListener("submit", async (event) => {
       throw new Error("Could not connect to the server.");
     }
 
-    const csrfToken = document.cookie
-      .split("; ")
-      .find((row) => row.startsWith("csrftoken="))
-      ?.split("=")[1];
+    const csrfData = await csrfResponse.json();
+
+    const csrfToken = csrfData.csrfToken;
 
     if (!csrfToken) {
       throw new Error("Security token not found.");
@@ -82,9 +81,8 @@ signupForm.addEventListener("submit", async (event) => {
     // REDIRECT TO GENDER SELECTION
 
     window.location.assign(
-      "https://buddies-theta.vercel.app/SHOW%20SIGNUP/index.html"
+      "https://buddies-theta.vercel.app/SHOW%20SIGNUP/index.html",
     );
-
   } catch (error) {
     console.error("SIGNUP ERROR:", error);
 

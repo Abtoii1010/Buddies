@@ -220,15 +220,13 @@ continueBtn.addEventListener("click", async function (event) {
 
     // READ CSRF COOKIE
 
-    const csrfToken = document.cookie
-      .split("; ")
-      .find((row) => row.startsWith("csrftoken="))
-      ?.split("=")[1];
+    const csrfData = await csrfResponse.json();
+
+    const csrfToken = csrfData.csrfToken;
 
     if (!csrfToken) {
-      throw new Error("Security token missing. Please refresh and try again.");
+      throw new Error("Security token not found.");
     }
-
     // SEND PROFILE TO DJANGO
 
     const response = await fetch(
