@@ -3,8 +3,7 @@
 // ==========================================
 
 (function () {
-  const API_URL = "http://127.0.0.1:8000/api/accounts/";
-
+  const API_URL = "https://buddies-6c8q.onrender.com/api/accounts/";
   const recentChats = document.getElementById("recentChats");
   const newChatBtn = document.getElementById("newChatBtn");
 

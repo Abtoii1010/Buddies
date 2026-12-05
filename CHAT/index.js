@@ -2,7 +2,7 @@
 // BUDDIES - DJANGO CHAT SYSTEM
 // ==========================================
 
-const API_URL = "http://127.0.0.1:8000/api/accounts/";
+const API_URL = "https://buddies-6c8q.onrender.com/api/accounts/";
 
 let currentUser = null;
 let activeConversationId = null;

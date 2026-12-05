@@ -3,11 +3,11 @@
 // DJANGO AUTHENTICATION
 // =====================================
 
-const API_URL = "http://127.0.0.1:8000/api/accounts";
+const API_URL = "https://buddies-6c8q.onrender.com/api/accounts";
+const DASHBOARD_URL = "https://buddies-theta.vercel.app/DASHBOARD/index.html";
 
-const DASHBOARD_URL = "http://127.0.0.1:5500/DASHBOARD/index.html";
-
-const ONBOARDING_URL = "http://127.0.0.1:5500/SHOW%20SIGNUP/index.html";
+const ONBOARDING_URL =
+  "https://buddies-theta.vercel.app/SHOW%20SIGNUP/index.html";
 
 // HTML ELEMENTS
 

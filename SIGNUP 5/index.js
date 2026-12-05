@@ -207,7 +207,7 @@ continueBtn.addEventListener("click", async function (event) {
     // GET CSRF TOKEN
 
     const csrfResponse = await fetch(
-      "http://127.0.0.1:8000/api/accounts/csrf/",
+      "https://buddies-6c8q.onrender.com/api/accounts/csrf/",
       {
         method: "GET",
         credentials: "include",
@@ -232,7 +232,7 @@ continueBtn.addEventListener("click", async function (event) {
     // SEND PROFILE TO DJANGO
 
     const response = await fetch(
-      "http://127.0.0.1:8000/api/accounts/save-profile/",
+      "https://buddies-6c8q.onrender.com/api/accounts/save-profile/",
       {
         method: "POST",
         credentials: "include",
@@ -262,7 +262,9 @@ continueBtn.addEventListener("click", async function (event) {
 
     console.log("Opening Buddies dashboard...");
 
-    window.location.assign("http://127.0.0.1:5500/DASHBOARD/index.html");
+    window.location.assign(
+      "https://buddies-theta.vercel.app/DASHBOARD/index.html",
+    );
   } catch (error) {
     // ========================================
     // ERROR HANDLING

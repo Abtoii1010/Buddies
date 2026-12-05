@@ -2,7 +2,7 @@
 // BUDDIES DASHBOARD
 // ==========================================
 
-const API_URL = "http://127.0.0.1:8000/api/accounts";
+const API_URL = "https://buddies-6c8q.onrender.com/api/accounts/";
 
 // ==========================================
 // HTML ELEMENTS
@@ -37,7 +37,7 @@ const companionImages = {
 
 async function loadDashboard() {
   try {
-    const response = await fetch(`${API_URL}/me/`, {
+    const response = await fetch(`${API_URL}me/`, {
       method: "GET",
       credentials: "include",
     });

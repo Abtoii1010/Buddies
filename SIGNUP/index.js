@@ -28,7 +28,7 @@ signupForm.addEventListener("submit", async (event) => {
     // GET CSRF TOKEN
 
     const csrfResponse = await fetch(
-      "http://127.0.0.1:8000/api/accounts/csrf/",
+      "https://buddies-6c8q.onrender.com/api/accounts/csrf/",
       {
         credentials: "include",
       },
@@ -50,7 +50,7 @@ signupForm.addEventListener("submit", async (event) => {
     // REGISTER USER
 
     const response = await fetch(
-      "http://127.0.0.1:8000/api/accounts/register/",
+      "https://buddies-6c8q.onrender.com/api/accounts/register/",
       {
         method: "POST",
         credentials: "include",
@@ -81,7 +81,10 @@ signupForm.addEventListener("submit", async (event) => {
 
     // REDIRECT TO GENDER SELECTION
 
-    window.location.assign("http://127.0.0.1:5500/SHOW%20SIGNUP/index.html");
+    window.location.assign(
+      "https://buddies-theta.vercel.app/SHOW%20SIGNUP/index.html"
+    );
+
   } catch (error) {
     console.error("SIGNUP ERROR:", error);
 
