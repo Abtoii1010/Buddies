@@ -10,7 +10,7 @@ const PERSONALISATION_URL = "../SHOW SIGNUP/index.html";
 // GET SAVED INFORMATION
 // ==========================================
 
-const email = sessionStorage.getItem("email") || "";
+const email = (sessionStorage.getItem("email") || "").trim().toLowerCase();
 const firstName = sessionStorage.getItem("firstName") || "";
 const lastName = sessionStorage.getItem("lastName") || "";
 const dob = sessionStorage.getItem("dateOfBirth") || "";
@@ -32,13 +32,9 @@ try {
 // ==========================================
 
 document.getElementById("email").textContent = email || "Not provided";
-
 document.getElementById("firstName").textContent = firstName || "Not provided";
-
 document.getElementById("lastName").textContent = lastName || "Not provided";
-
 document.getElementById("dob").textContent = dob || "Not provided";
-
 document.getElementById("gender").textContent = gender || "Not provided";
 
 // ==========================================
@@ -54,47 +50,38 @@ const companionDetails = {
     description: "A friendly buddy to chat with.",
     image: "../SIGN%20%20UP%203/Img/male-friend.jpg",
   },
-
   "Female Friend": {
     description: "A supportive friend who listens.",
     image: "../SIGN%20%20UP%203/Img/female-friend.jpg",
   },
-
   "Mother Figure": {
     description: "A caring and nurturing companion.",
     image: "../SIGN%20%20UP%203/Img/mother.jpg",
   },
-
   "Father Figure": {
     description: "A supportive and guiding companion.",
     image: "../SIGN%20%20UP%203/Img/father.jpg",
   },
-
   Guardian: {
     description: "A reassuring and dependable companion.",
     image: "../SIGN%20%20UP%203/Img/guardian.png",
   },
-
   Grandparent: {
     description: "A patient and thoughtful companion.",
     image: "../SIGN%20%20UP%203/Img/grandparent.jpg",
   },
-
   "Financial Coach": {
     description: "Learn budgeting and financial literacy.",
     image: "../SIGN%20%20UP%203/Img/financial.jpg",
   },
-
   Motivator: {
     description: "Encouragement for your goals and growth.",
     image: "../SIGN%20%20UP%203/Img/motivator.jpg",
   },
-
   "AI Assistant": {
     description: "Your intelligent everyday assistant.",
     image: "../SIGN%20%20UP%203/Img/ai-robot.png",
   },
-
   "Custom AI": {
     description: "Create a companion that suits you.",
     image: "../SIGN%20%20UP%203/Img/custom-ai.png",
@@ -150,6 +137,26 @@ document.getElementById("backBtn").addEventListener("click", () => {
 });
 
 // ==========================================
+// SAFE JSON RESPONSE
+// ==========================================
+
+async function readResponse(response) {
+  const contentType = response.headers.get("content-type") || "";
+
+  if (!contentType.includes("application/json")) {
+    const responseText = await response.text();
+
+    console.error("Non-JSON server response:", responseText);
+
+    throw new Error(
+      `Server returned an unexpected response (${response.status}).`,
+    );
+  }
+
+  return response.json();
+}
+
+// ==========================================
 // GET CSRF TOKEN
 // ==========================================
 
@@ -158,21 +165,102 @@ async function getCSRFToken() {
     credentials: "include",
   });
 
-  if (!response.ok) {
-    throw new Error("Could not connect to Buddies server.");
-  }
+  const data = await readResponse(response);
 
-  const data = await response.json();
-
-  if (!data.csrfToken) {
-    throw new Error("Security token missing.");
+  if (!response.ok || !data.csrfToken) {
+    throw new Error(data.message || "Could not obtain security token.");
   }
 
   return data.csrfToken;
 }
 
 // ==========================================
-// CREATE ACCOUNT
+// LOGIN EXISTING ACCOUNT
+// ==========================================
+
+async function loginExistingAccount(csrfToken) {
+  const response = await fetch(`${API_URL}/login/`, {
+    method: "POST",
+    credentials: "include",
+    headers: {
+      "Content-Type": "application/json",
+      "X-CSRFToken": csrfToken,
+    },
+    body: JSON.stringify({
+      email,
+      password,
+    }),
+  });
+
+  const data = await readResponse(response);
+
+  if (!response.ok || !data.success) {
+    throw new Error(data.message || "Could not log in to your account.");
+  }
+}
+
+// ==========================================
+// CREATE OR RECOVER ACCOUNT
+// ==========================================
+
+async function createOrRecoverAccount(csrfToken) {
+  const response = await fetch(`${API_URL}/register/`, {
+    method: "POST",
+    credentials: "include",
+    headers: {
+      "Content-Type": "application/json",
+      "X-CSRFToken": csrfToken,
+    },
+    body: JSON.stringify({
+      email,
+      password,
+    }),
+  });
+
+  const data = await readResponse(response);
+
+  if (response.ok && data.success) {
+    return;
+  }
+
+  if (response.status === 409) {
+    await loginExistingAccount(csrfToken);
+    return;
+  }
+
+  throw new Error(data.message || "Account creation failed.");
+}
+
+// ==========================================
+// SAVE BASIC PROFILE
+// ==========================================
+
+async function saveBasicProfile(csrfToken) {
+  const response = await fetch(`${API_URL}/save-profile/`, {
+    method: "POST",
+    credentials: "include",
+    headers: {
+      "Content-Type": "application/json",
+      "X-CSRFToken": csrfToken,
+    },
+    body: JSON.stringify({
+      firstName,
+      lastName,
+      dateOfBirth: dob,
+      gender,
+      selectedCompanions,
+    }),
+  });
+
+  const data = await readResponse(response);
+
+  if (!response.ok || !data.success) {
+    throw new Error(data.message || "Could not save your profile.");
+  }
+}
+
+// ==========================================
+// CREATE ACCOUNT BUTTON
 // ==========================================
 
 createBtn.addEventListener("click", async () => {
@@ -200,54 +288,11 @@ createBtn.addEventListener("click", async () => {
   try {
     const csrfToken = await getCSRFToken();
 
-    // REGISTER ACCOUNT
+    await createOrRecoverAccount(csrfToken);
 
-    const registerResponse = await fetch(`${API_URL}/register/`, {
-      method: "POST",
-      credentials: "include",
-      headers: {
-        "Content-Type": "application/json",
-        "X-CSRFToken": csrfToken,
-      },
-      body: JSON.stringify({
-        email,
-        password,
-      }),
-    });
+    createBtn.textContent = "Saving your profile...";
 
-    const registerResult = await registerResponse.json();
-
-    if (!registerResponse.ok || !registerResult.success) {
-      throw new Error(registerResult.message || "Account creation failed.");
-    }
-
-    // SAVE BASIC PROFILE
-
-    const profileResponse = await fetch(`${API_URL}/save-profile/`, {
-      method: "POST",
-      credentials: "include",
-      headers: {
-        "Content-Type": "application/json",
-        "X-CSRFToken": csrfToken,
-      },
-      body: JSON.stringify({
-        firstName,
-        lastName,
-        dateOfBirth: dob,
-        gender,
-        selectedCompanions,
-      }),
-    });
-
-    const profileResult = await profileResponse.json();
-
-    if (!profileResponse.ok || !profileResult.success) {
-      throw new Error(profileResult.message || "Could not save your profile.");
-    }
-
-    // ========================================
-    // SUCCESS - CONTINUE TO PERSONALISATION
-    // ========================================
+    await saveBasicProfile(csrfToken);
 
     createBtn.textContent = "Opening personalisation...";
 
