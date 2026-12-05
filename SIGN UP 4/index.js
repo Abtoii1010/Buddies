@@ -1,94 +1,158 @@
-// ======================================
-// BUDDIES SIGNUP
-// DJANGO ACCOUNT REGISTRATION
-// ======================================
+// ==========================================
+// BUDDIES - FINAL SIGNUP REVIEW
+// ==========================================
 
-const signupForm = document.getElementById("login");
+// GET SAVED INFORMATION
 
-const emailInput = document.getElementById("inp1");
-const passwordInput = document.getElementById("inp2");
+const email = sessionStorage.getItem("email") || "";
+const firstName = sessionStorage.getItem("firstName") || "";
+const lastName = sessionStorage.getItem("lastName") || "";
+const dob = sessionStorage.getItem("dateOfBirth") || "";
+const gender = sessionStorage.getItem("gender") || "";
 
-const signupButton = document.getElementById("login-btn");
+let selectedCompanions = [];
 
-signupForm.addEventListener("submit", async (event) => {
-  event.preventDefault();
+try {
+  selectedCompanions = JSON.parse(
+    sessionStorage.getItem("selectedCompanions") || "[]",
+  );
+} catch (error) {
+  console.error("Could not load companion:", error);
+}
 
-  const email = emailInput.value.trim().toLowerCase();
-  const password = passwordInput.value;
+// ==========================================
+// DISPLAY ACCOUNT INFORMATION
+// ==========================================
 
-  if (!email || !password) {
-    alert("Please enter your email and password.");
+document.getElementById("email").textContent = email || "Not provided";
+
+// ==========================================
+// DISPLAY PERSONAL INFORMATION
+// ==========================================
+
+document.getElementById("firstName").textContent = firstName || "Not provided";
+
+document.getElementById("lastName").textContent = lastName || "Not provided";
+
+document.getElementById("dob").textContent = dob || "Not provided";
+
+document.getElementById("gender").textContent = gender || "Not provided";
+
+// ==========================================
+// DISPLAY COMPANION
+// ==========================================
+
+const companionName = document.getElementById("companionName");
+const companionDescription = document.getElementById("companionDescription");
+const companionImage = document.getElementById("companionImage");
+
+const companionDetails = {
+  "Male Friend": {
+    description: "A friendly buddy to chat with.",
+    image: "../SIGN UP 3/Img/male-friend.jpg",
+  },
+
+  "Female Friend": {
+    description: "A supportive friend who listens.",
+    image: "../SIGN UP 3/Img/female-friend.jpg",
+  },
+
+  "Mother Figure": {
+    description: "A caring and nurturing companion.",
+    image: "../SIGN UP 3/Img/mother.jpg",
+  },
+
+  "Father Figure": {
+    description: "A supportive and guiding companion.",
+    image: "../SIGN UP 3/Img/father.jpg",
+  },
+
+  Guardian: {
+    description: "A reassuring and dependable companion.",
+    image: "../SIGN UP 3/Img/guardian.png",
+  },
+
+  Grandparent: {
+    description: "A patient and thoughtful companion.",
+    image: "../SIGN UP 3/Img/grandparent.jpg",
+  },
+
+  "Financial Coach": {
+    description: "Learn budgeting and financial literacy.",
+    image: "../SIGN UP 3/Img/financial.jpg",
+  },
+
+  Motivator: {
+    description: "Encouragement for your goals and growth.",
+    image: "../SIGN UP 3/Img/motivator.jpg",
+  },
+
+  "AI Assistant": {
+    description: "Your intelligent everyday assistant.",
+    image: "../SIGN UP 3/Img/ai-robot.png",
+  },
+
+  "Custom AI": {
+    description: "Create a companion that suits you.",
+    image: "../SIGN UP 3/Img/custom-ai.png",
+  },
+};
+
+const selectedCompanion = selectedCompanions[0];
+
+if (selectedCompanion && companionDetails[selectedCompanion]) {
+  const details = companionDetails[selectedCompanion];
+
+  companionName.textContent = selectedCompanion;
+  companionDescription.textContent = details.description;
+  companionImage.src = details.image;
+} else {
+  companionName.textContent = "Not selected";
+  companionDescription.textContent = "Your chosen companion will appear here.";
+}
+
+// ==========================================
+// TERMS CHECKBOX
+// ==========================================
+
+const terms = document.getElementById("terms");
+const createBtn = document.getElementById("createBtn");
+
+terms.addEventListener("change", () => {
+  createBtn.disabled = !terms.checked;
+});
+
+// ==========================================
+// EDIT BUTTONS
+// ==========================================
+
+document.querySelectorAll(".edit-btn").forEach((button) => {
+  button.addEventListener("click", () => {
+    const page = button.dataset.page;
+
+    if (page) {
+      window.location.href = page;
+    }
+  });
+});
+
+// ==========================================
+// BACK BUTTON
+// ==========================================
+
+document.getElementById("backBtn").addEventListener("click", () => {
+  window.location.href = "../SIGN UP 3/index.html";
+});
+
+// ==========================================
+// CREATE ACCOUNT
+// ==========================================
+
+createBtn.addEventListener("click", () => {
+  if (!terms.checked) {
+    alert("Please agree to the Terms of Service.");
     return;
   }
 
-  signupButton.disabled = true;
-  signupButton.textContent = "Creating Account...";
-
-  try {
-    // GET CSRF TOKEN
-
-    const csrfResponse = await fetch(
-      "https://buddies-6c8q.onrender.com/api/accounts/csrf/",
-      {
-        credentials: "include",
-      },
-    );
-
-    if (!csrfResponse.ok) {
-      throw new Error("Could not connect to the server.");
-    }
-
-const csrfData = await csrfResponse.json();
-
-const csrfToken = csrfData.csrfToken;
-
-if (!csrfToken) {
-  throw new Error("Security token not found.");
-}
-
-    // REGISTER USER
-
-    const response = await fetch(
-      "https://buddies-6c8q.onrender.com/api/accounts/register/",
-      {
-        method: "POST",
-        credentials: "include",
-
-        headers: {
-          "Content-Type": "application/json",
-          "X-CSRFToken": csrfToken,
-        },
-
-        body: JSON.stringify({
-          email: email,
-          password: password,
-        }),
-      },
-    );
-
-    const result = await response.json();
-
-    if (!response.ok) {
-      throw new Error(result.message || "Registration failed.");
-    }
-
-    // SAVE EMAIL
-
-    sessionStorage.setItem("email", email);
-
-    console.log("BUDDIES ACCOUNT CREATED SUCCESSFULLY");
-
-    // REDIRECT TO GENDER SELECTION
-
-    window.location.assign(
-      "https://buddies-theta.vercel.app/SHOW%20SIGNUP/index.html",
-    );
-  } catch (error) {
-    console.error("SIGNUP ERROR:", error);
-
-    alert(error.message);
-
-    signupButton.disabled = false;
-    signupButton.textContent = "Sign Up";
-  }
+  alert("Review completed. Ready for account creation!");
 });
