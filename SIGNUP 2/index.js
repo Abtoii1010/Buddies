@@ -1,18 +1,48 @@
 // ==========================================
-// BUDDIES - PERSONAL INFORMATION
+// BUDDIES - SIGNUP STEP 2
+// PERSONAL INFORMATION
 // ==========================================
 
 const personalForm = document.getElementById("personalForm");
 
-const firstName = document.getElementById("firstname");
-const lastName = document.getElementById("lastname");
-const dob = document.getElementById("dob");
-const gender = document.getElementById("gender");
+const firstNameInput = document.getElementById("firstname");
+const lastNameInput = document.getElementById("lastname");
+const dobInput = document.getElementById("dob");
+const genderInput = document.getElementById("gender");
 
 const backBtn = document.getElementById("backBtn");
+const continueBtn = document.getElementById("continueBtn");
 
 // ==========================================
-// SET MAXIMUM DATE OF BIRTH
+// CHECK ELEMENTS
+// ==========================================
+
+if (
+  !personalForm ||
+  !firstNameInput ||
+  !lastNameInput ||
+  !dobInput ||
+  !genderInput ||
+  !backBtn ||
+  !continueBtn
+) {
+  throw new Error("Signup 2: Required HTML elements are missing.");
+}
+
+// ==========================================
+// CHECK PREVIOUS SIGNUP STEP
+// ==========================================
+
+const email = sessionStorage.getItem("email");
+
+if (!email) {
+  alert("Please start by entering your account details.");
+
+  window.location.href = "../SIGNUP/index.html";
+}
+
+// ==========================================
+// MAXIMUM DATE
 // ==========================================
 
 const today = new Date();
@@ -23,56 +53,63 @@ const localToday = [
   String(today.getDate()).padStart(2, "0"),
 ].join("-");
 
-dob.max = localToday;
+dobInput.max = localToday;
+
+// ==========================================
+// RESTORE PREVIOUSLY ENTERED INFORMATION
+// ==========================================
+
+firstNameInput.value = sessionStorage.getItem("firstName") || "";
+lastNameInput.value = sessionStorage.getItem("lastName") || "";
+dobInput.value = sessionStorage.getItem("dateOfBirth") || "";
+genderInput.value = sessionStorage.getItem("gender") || "";
 
 // ==========================================
 // BACK BUTTON
 // ==========================================
 
 backBtn.addEventListener("click", () => {
-  window.location.href = "../SIGN UP 1/index.html";
+  window.location.href = "../SIGNUP/index.html";
 });
 
 // ==========================================
-// SUBMIT PERSONAL INFORMATION
+// SAVE INFORMATION
 // ==========================================
 
-personalForm.addEventListener("submit", (e) => {
-  e.preventDefault();
+personalForm.addEventListener("submit", (event) => {
+  event.preventDefault();
 
-  const first = firstName.value.trim();
-  const last = lastName.value.trim();
-  const birth = dob.value;
-  const selectedGender = gender.value;
+  const first = firstNameInput.value.trim();
+  const last = lastNameInput.value.trim();
+  const birth = dobInput.value;
+  const selectedGender = genderInput.value;
 
-  // Check required fields
   if (!first || !last || !birth || !selectedGender) {
     alert("Please complete all fields.");
     return;
   }
 
-  // Check name length
   if (first.length < 2 || last.length < 2) {
-    alert("Your first and last names must contain at least 2 characters.");
+    alert("Names must contain at least 2 characters.");
     return;
   }
 
-  // Check date of birth
-  const birthDate = new Date(birth + "T00:00:00");
-
-  if (Number.isNaN(birthDate.getTime()) || birth > localToday) {
-    alert("Please enter a valid date of birth.");
+  if (birth > localToday) {
+    alert("Date of birth cannot be in the future.");
     return;
   }
 
-  // Save information
+  // SAVE INFORMATION
+
   sessionStorage.setItem("firstName", first);
   sessionStorage.setItem("lastName", last);
   sessionStorage.setItem("dateOfBirth", birth);
   sessionStorage.setItem("gender", selectedGender);
 
-  console.log("Personal information saved successfully.");
+  // CONTINUE
 
-  // Continue to next page
+  continueBtn.disabled = true;
+  continueBtn.textContent = "Saving...";
+
   window.location.href = "../SIGN  UP 3/index.html";
 });

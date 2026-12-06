@@ -284,7 +284,7 @@ continueBtn.addEventListener("click", async function (event) {
 backBtn.addEventListener("click", function (event) {
   event.preventDefault();
 
-  window.location.href = "../SIGN  UP 4/index.html";
+  window.location.href = "../SIGN UP 4/index.html";
 });
 
 // ==========================================
