@@ -1,5 +1,6 @@
 // ==========================================
-// BUDDIES - ACCOUNT SIGNUP
+// BUDDIES - SIGNUP 1
+// ACCOUNT INFORMATION
 // ==========================================
 
 const signupForm = document.getElementById("login");
@@ -13,14 +14,16 @@ if (!signupForm || !emailInput || !passwordInput || !signupButton) {
 }
 
 // ==========================================
-// SUBMIT SIGNUP DETAILS
+// SIGNUP SUBMISSION
 // ==========================================
 
-signupForm.addEventListener("submit", (event) => {
+signupForm.addEventListener("submit", function (event) {
   event.preventDefault();
 
   const email = emailInput.value.trim().toLowerCase();
   const password = passwordInput.value;
+
+  // VALIDATION
 
   if (!email || !password) {
     alert("Please enter your email and password.");
@@ -28,19 +31,37 @@ signupForm.addEventListener("submit", (event) => {
   }
 
   if (password.length < 8) {
-    alert("Your password must contain at least 8 characters.");
+    alert("Password must contain at least 8 characters.");
     return;
   }
 
-  // SAVE ACCOUNT INFORMATION
+  // CLEAR PREVIOUS SIGNUP DATA
+
+  const keys = [
+    "firstName",
+    "lastName",
+    "dateOfBirth",
+    "gender",
+    "selectedCompanions",
+    "companionCustomName",
+    "companionPersonality",
+    "communicationStyle",
+    "customInstructions",
+  ];
+
+  keys.forEach((key) => sessionStorage.removeItem(key));
+
+  // SAVE ACCOUNT DETAILS TEMPORARILY
 
   sessionStorage.setItem("email", email);
   sessionStorage.setItem("password", password);
 
-  // CONTINUE SIGNUP
+  // PREVENT DOUBLE SUBMISSION
 
   signupButton.disabled = true;
   signupButton.textContent = "Continuing...";
+
+  // NEXT PAGE
 
   window.location.href = "../SIGNUP 2/index.html";
 });
