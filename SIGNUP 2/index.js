@@ -14,7 +14,17 @@ const backBtn = document.getElementById("backBtn");
 const continueBtn = document.getElementById("continueBtn");
 
 // ==========================================
-// CHECK ELEMENTS
+// NAVIGATION
+// ==========================================
+
+const FORM_URL = new URL("../form/index.html", location.href).href;
+
+const GENDER_URL = new URL("../SHOW%20SIGNUP/index.html", location.href).href;
+
+const NEXT_URL = new URL("../SIGN%20%20UP%203/index.html", location.href).href;
+
+// ==========================================
+// CHECK HTML
 // ==========================================
 
 if (
@@ -26,23 +36,24 @@ if (
   !backBtn ||
   !continueBtn
 ) {
-  throw new Error("Signup 2: Required HTML elements are missing.");
+  throw new Error("Signup 2: Required elements are missing.");
 }
 
 // ==========================================
-// CHECK PREVIOUS SIGNUP STEP
+// VERIFY ACCOUNT
 // ==========================================
 
 const email = sessionStorage.getItem("email");
 
 if (!email) {
-  alert("Please start by entering your account details.");
+  alert("Your account details could not be found. Please register again.");
 
-  window.location.href = "../SIGNUP/index.html";
+  location.replace(FORM_URL);
+  throw new Error("Missing account email.");
 }
 
 // ==========================================
-// MAXIMUM DATE
+// DATE VALIDATION
 // ==========================================
 
 const today = new Date();
@@ -56,12 +67,18 @@ const localToday = [
 dobInput.max = localToday;
 
 // ==========================================
-// RESTORE PREVIOUSLY ENTERED INFORMATION
+// RESTORE SAVED INFORMATION
 // ==========================================
 
-firstNameInput.value = sessionStorage.getItem("firstName") || "";
+const signupName = (sessionStorage.getItem("signupName") || "").trim();
+
+firstNameInput.value =
+  sessionStorage.getItem("firstName") || signupName.split(/\s+/)[0] || "";
+
 lastNameInput.value = sessionStorage.getItem("lastName") || "";
+
 dobInput.value = sessionStorage.getItem("dateOfBirth") || "";
+
 genderInput.value = sessionStorage.getItem("gender") || "";
 
 // ==========================================
@@ -69,7 +86,7 @@ genderInput.value = sessionStorage.getItem("gender") || "";
 // ==========================================
 
 backBtn.addEventListener("click", () => {
-  window.location.href = "../SIGNUP/index.html";
+  location.href = GENDER_URL;
 });
 
 // ==========================================
@@ -82,7 +99,9 @@ personalForm.addEventListener("submit", (event) => {
   const first = firstNameInput.value.trim();
   const last = lastNameInput.value.trim();
   const birth = dobInput.value;
-  const selectedGender = genderInput.value;
+
+  const selectedGender =
+    genderInput.value || sessionStorage.getItem("gender") || "";
 
   if (!first || !last || !birth || !selectedGender) {
     alert("Please complete all fields.");
@@ -99,17 +118,18 @@ personalForm.addEventListener("submit", (event) => {
     return;
   }
 
-  // SAVE INFORMATION
+  // SAVE ALL INFORMATION
 
+  sessionStorage.setItem("email", email);
   sessionStorage.setItem("firstName", first);
   sessionStorage.setItem("lastName", last);
   sessionStorage.setItem("dateOfBirth", birth);
   sessionStorage.setItem("gender", selectedGender);
 
-  // CONTINUE
+  // PREVENT DOUBLE SUBMISSION
 
   continueBtn.disabled = true;
   continueBtn.textContent = "Saving...";
 
-  window.location.href = "../SIGN  UP 3/index.html";
+  location.href = NEXT_URL;
 });

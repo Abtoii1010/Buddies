@@ -1,0 +1,26 @@
+{
+  "id": "/",
+  "name": "Buddies: Your Personal AI Buddy",
+  "short_name": "Buddies",
+  "description": "Your personal AI buddy.",
+  "start_url": "/form/index.html",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#1d2240",
+  "theme_color": "#1d2240",
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

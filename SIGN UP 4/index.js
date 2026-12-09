@@ -1,5 +1,6 @@
 // ==========================================
-// BUDDIES - FINAL SIGNUP REVIEW
+// BUDDIES - SIGNUP 4
+// FINAL ACCOUNT REVIEW
 // ==========================================
 
 const API_URL = "https://buddies-6c8q.onrender.com/api/accounts";
@@ -7,42 +8,81 @@ const API_URL = "https://buddies-6c8q.onrender.com/api/accounts";
 const PERSONALISATION_URL = "../SIGNUP%205/index.html";
 
 // ==========================================
-// GET SAVED INFORMATION
+// STORAGE HELPERS
 // ==========================================
 
-const email = (sessionStorage.getItem("email") || "").trim().toLowerCase();
-const firstName = sessionStorage.getItem("firstName") || "";
-const lastName = sessionStorage.getItem("lastName") || "";
-const dob = sessionStorage.getItem("dateOfBirth") || "";
-const gender = sessionStorage.getItem("gender") || "";
-const password = sessionStorage.getItem("password") || "";
+function getSavedValue(key) {
+  return (
+    sessionStorage.getItem(key) ||
+    localStorage.getItem(key) ||
+    ""
+  ).trim();
+}
 
-let selectedCompanions = [];
+function getSavedCompanions() {
+  try {
+    const saved =
+      sessionStorage.getItem("selectedCompanions") ||
+      localStorage.getItem("selectedCompanions") ||
+      "[]";
 
-try {
-  selectedCompanions = JSON.parse(
-    sessionStorage.getItem("selectedCompanions") || "[]",
-  );
-} catch (error) {
-  console.error("Could not load companion:", error);
+    const parsed = JSON.parse(saved);
+
+    if (!Array.isArray(parsed)) {
+      return [];
+    }
+
+    return parsed.filter((item) => typeof item === "string" && item.trim());
+  } catch (error) {
+    console.error("COMPANION STORAGE ERROR:", error);
+    return [];
+  }
 }
 
 // ==========================================
-// DISPLAY ACCOUNT INFORMATION
+// LOAD USER INFORMATION
 // ==========================================
 
-document.getElementById("email").textContent = email || "Not provided";
-document.getElementById("firstName").textContent = firstName || "Not provided";
-document.getElementById("lastName").textContent = lastName || "Not provided";
-document.getElementById("dob").textContent = dob || "Not provided";
-document.getElementById("gender").textContent = gender || "Not provided";
+const email = getSavedValue("email").toLowerCase();
+
+const firstName = getSavedValue("firstName");
+
+const lastName = getSavedValue("lastName");
+
+const dob = getSavedValue("dateOfBirth");
+
+const gender = getSavedValue("gender");
+
+const selectedCompanions = getSavedCompanions();
+
+const selectedCompanion = selectedCompanions[0] || "";
+
+// ==========================================
+// DISPLAY INFORMATION
+// ==========================================
+
+function displayValue(id, value) {
+  const element = document.getElementById(id);
+
+  if (element) {
+    element.textContent = value || "Not provided";
+  }
+}
+
+displayValue("email", email);
+displayValue("firstName", firstName);
+displayValue("lastName", lastName);
+displayValue("dob", dob);
+displayValue("gender", gender);
 
 // ==========================================
 // COMPANION INFORMATION
 // ==========================================
 
 const companionName = document.getElementById("companionName");
+
 const companionDescription = document.getElementById("companionDescription");
+
 const companionImage = document.getElementById("companionImage");
 
 const companionDetails = {
@@ -50,69 +90,96 @@ const companionDetails = {
     description: "A friendly buddy to chat with.",
     image: "../SIGN%20%20UP%203/Img/male-friend.jpg",
   },
+
   "Female Friend": {
     description: "A supportive friend who listens.",
     image: "../SIGN%20%20UP%203/Img/female-friend.jpg",
   },
+
   "Mother Figure": {
     description: "A caring and nurturing companion.",
     image: "../SIGN%20%20UP%203/Img/mother.jpg",
   },
+
   "Father Figure": {
     description: "A supportive and guiding companion.",
     image: "../SIGN%20%20UP%203/Img/father.jpg",
   },
+
   Guardian: {
     description: "A reassuring and dependable companion.",
     image: "../SIGN%20%20UP%203/Img/guardian.png",
   },
+
   Grandparent: {
     description: "A patient and thoughtful companion.",
     image: "../SIGN%20%20UP%203/Img/grandparent.jpg",
   },
+
   "Financial Coach": {
     description: "Learn budgeting and financial literacy.",
     image: "../SIGN%20%20UP%203/Img/financial.jpg",
   },
+
   Motivator: {
     description: "Encouragement for your goals and growth.",
     image: "../SIGN%20%20UP%203/Img/motivator.jpg",
   },
+
   "AI Assistant": {
     description: "Your intelligent everyday assistant.",
     image: "../SIGN%20%20UP%203/Img/ai-robot.png",
   },
+
   "Custom AI": {
     description: "Create a companion that suits you.",
     image: "../SIGN%20%20UP%203/Img/custom-ai.png",
   },
 };
 
-const selectedCompanion = selectedCompanions[0];
-
 if (selectedCompanion && companionDetails[selectedCompanion]) {
   const details = companionDetails[selectedCompanion];
 
-  companionName.textContent = selectedCompanion;
-  companionDescription.textContent = details.description;
-  companionImage.src = details.image;
+  if (companionName) {
+    companionName.textContent = selectedCompanion;
+  }
+
+  if (companionDescription) {
+    companionDescription.textContent = details.description;
+  }
+
+  if (companionImage) {
+    companionImage.src = details.image;
+    companionImage.alt = selectedCompanion;
+  }
 } else {
-  companionName.textContent = "Not selected";
-  companionDescription.textContent = "Your chosen companion will appear here.";
+  if (companionName) {
+    companionName.textContent = "Not selected";
+  }
+
+  if (companionDescription) {
+    companionDescription.textContent =
+      "Your chosen companion will appear here.";
+  }
 }
 
 // ==========================================
-// TERMS CHECKBOX
+// TERMS AND CONDITIONS
 // ==========================================
 
 const terms = document.getElementById("terms");
+
 const createBtn = document.getElementById("createBtn");
 
-createBtn.disabled = !terms.checked;
-
-terms.addEventListener("change", () => {
+if (!terms || !createBtn) {
+  console.error("Signup 4: Required HTML elements are missing.");
+} else {
   createBtn.disabled = !terms.checked;
-});
+
+  terms.addEventListener("change", () => {
+    createBtn.disabled = !terms.checked;
+  });
+}
 
 // ==========================================
 // EDIT BUTTONS
@@ -132,28 +199,67 @@ document.querySelectorAll(".edit-btn").forEach((button) => {
 // BACK BUTTON
 // ==========================================
 
-document.getElementById("backBtn").addEventListener("click", () => {
-  window.location.href = "../SIGN%20%20UP%203/index.html";
-});
+const backBtn = document.getElementById("backBtn");
+
+if (backBtn) {
+  backBtn.addEventListener("click", () => {
+    window.location.href = "../SIGN%20%20UP%203/index.html";
+  });
+}
 
 // ==========================================
-// SAFE JSON RESPONSE
+// VALIDATE SIGNUP INFORMATION
+// PASSWORD IS NOT REQUIRED HERE
+// ==========================================
+
+function validateSignup() {
+  const missingFields = [];
+
+  if (!email) missingFields.push("Email");
+
+  if (!firstName) missingFields.push("First name");
+
+  if (!lastName) missingFields.push("Last name");
+
+  if (!dob) missingFields.push("Date of birth");
+
+  if (!gender) missingFields.push("Gender");
+
+  if (!selectedCompanion) {
+    missingFields.push("Companion selection");
+  }
+
+  if (missingFields.length > 0) {
+    console.error("MISSING SIGNUP INFORMATION:", missingFields);
+
+    alert(
+      "Some signup information is missing:\n\n" +
+        missingFields.join("\n") +
+        "\n\nPlease go back and complete these fields.",
+    );
+
+    return false;
+  }
+
+  return true;
+}
+
+// ==========================================
+// RESPONSE HANDLER
 // ==========================================
 
 async function readResponse(response) {
   const contentType = response.headers.get("content-type") || "";
 
   if (!contentType.includes("application/json")) {
-    const responseText = await response.text();
+    const message = await response.text();
 
-    console.error("Non-JSON server response:", responseText);
+    console.error("SERVER RESPONSE:", message);
 
-    throw new Error(
-      `Server returned an unexpected response (${response.status}).`,
-    );
+    throw new Error(`Unexpected server response (${response.status}).`);
   }
 
-  return response.json();
+  return await response.json();
 }
 
 // ==========================================
@@ -162,152 +268,132 @@ async function readResponse(response) {
 
 async function getCSRFToken() {
   const response = await fetch(`${API_URL}/csrf/`, {
+    method: "GET",
+
     credentials: "include",
   });
 
   const data = await readResponse(response);
 
   if (!response.ok || !data.csrfToken) {
-    throw new Error(data.message || "Could not obtain security token.");
+    throw new Error(data.message || "Unable to connect securely to Buddies.");
   }
 
   return data.csrfToken;
 }
 
 // ==========================================
-// LOGIN EXISTING ACCOUNT
+// SAVE USER PROFILE
 // ==========================================
 
-async function loginExistingAccount(csrfToken) {
-  const response = await fetch(`${API_URL}/login/`, {
-    method: "POST",
-    credentials: "include",
-    headers: {
-      "Content-Type": "application/json",
-      "X-CSRFToken": csrfToken,
-    },
-    body: JSON.stringify({
-      email,
-      password,
-    }),
-  });
-
-  const data = await readResponse(response);
-
-  if (!response.ok || !data.success) {
-    throw new Error(data.message || "Could not log in to your account.");
-  }
-}
-
-// ==========================================
-// CREATE OR RECOVER ACCOUNT
-// ==========================================
-
-async function createOrRecoverAccount(csrfToken) {
-  const response = await fetch(`${API_URL}/register/`, {
-    method: "POST",
-    credentials: "include",
-    headers: {
-      "Content-Type": "application/json",
-      "X-CSRFToken": csrfToken,
-    },
-    body: JSON.stringify({
-      email,
-      password,
-    }),
-  });
-
-  const data = await readResponse(response);
-
-  if (response.ok && data.success) {
-    return;
-  }
-
-  if (response.status === 409) {
-    await loginExistingAccount(csrfToken);
-    return;
-  }
-
-  throw new Error(data.message || "Account creation failed.");
-}
-
-// ==========================================
-// SAVE BASIC PROFILE
-// ==========================================
-
-async function saveBasicProfile(csrfToken) {
+async function saveProfile(csrfToken) {
   const response = await fetch(`${API_URL}/save-profile/`, {
     method: "POST",
+
     credentials: "include",
+
     headers: {
       "Content-Type": "application/json",
+
       "X-CSRFToken": csrfToken,
     },
+
     body: JSON.stringify({
-      firstName,
-      lastName,
+      firstName: firstName,
+
+      lastName: lastName,
+
       dateOfBirth: dob,
-      gender,
-      selectedCompanions,
+
+      gender: gender,
+
+      selectedCompanions: selectedCompanions,
     }),
   });
 
   const data = await readResponse(response);
 
   if (!response.ok || !data.success) {
-    throw new Error(data.message || "Could not save your profile.");
+    if (response.status === 401) {
+      throw new Error(
+        "Your login session has expired. Please return to the first signup form and sign in again.",
+      );
+    }
+
+    throw new Error(data.message || "Unable to save your profile.");
   }
+
+  return data;
 }
 
 // ==========================================
-// CREATE ACCOUNT BUTTON
+// MAIN SIGNUP PROCESS
 // ==========================================
 
-createBtn.addEventListener("click", async () => {
-  if (!terms.checked) {
+async function completeSignup() {
+  if (!terms || !terms.checked) {
     alert("Please agree to the Terms of Service.");
+
     return;
   }
 
-  if (
-    !email ||
-    !password ||
-    !firstName ||
-    !lastName ||
-    !dob ||
-    !gender ||
-    !selectedCompanion
-  ) {
-    alert("Some information is missing. Please review your signup.");
+  if (!validateSignup()) {
     return;
   }
 
   createBtn.disabled = true;
-  createBtn.textContent = "Creating account...";
+
+  createBtn.textContent = "Saving your profile...";
 
   try {
-    // GET INITIAL CSRF TOKEN
+    // STEP 1: GET CSRF TOKEN
+
     const csrfToken = await getCSRFToken();
 
-    // CREATE ACCOUNT OR RECOVER EXISTING ACCOUNT
-    await createOrRecoverAccount(csrfToken);
+    // STEP 2: SAVE PROFILE TO EXISTING ACCOUNT
 
-    // GET A FRESH CSRF TOKEN AFTER LOGIN
-    const freshCSRFToken = await getCSRFToken();
+    await saveProfile(csrfToken);
 
-    createBtn.textContent = "Saving your profile...";
+    // STEP 3: MOVE TO PERSONALISATION
 
-    // SAVE BASIC PROFILE
-    await saveBasicProfile(freshCSRFToken);
     createBtn.textContent = "Opening personalisation...";
 
-    window.location.assign(PERSONALISATION_URL);
+    window.location.href = PERSONALISATION_URL;
   } catch (error) {
-    console.error("SIGNUP ERROR:", error);
+    console.error("BUDDIES SIGNUP ERROR:", error);
 
     alert(error.message);
 
     createBtn.disabled = false;
+
     createBtn.textContent = "Create Account";
   }
+}
+
+// ==========================================
+// BUTTON EVENT
+// ==========================================
+
+if (createBtn) {
+  createBtn.addEventListener("click", completeSignup);
+}
+
+// ==========================================
+// DEBUG INFORMATION
+// ==========================================
+
+console.log("BUDDIES SIGNUP 4 LOADED");
+
+console.log({
+  email: !!email,
+
+  firstName: !!firstName,
+
+  lastName: !!lastName,
+
+  dob: !!dob,
+
+  gender: !!gender,
+
+  selectedCompanions: selectedCompanions,
 });

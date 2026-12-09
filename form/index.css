@@ -1,223 +1,280 @@
-/* =====================================
-   GLOBAL
-===================================== */
+:root {
+  --bg: #1d2240;
+  --card: #fbf4ee;
+  --ink: #2a2340;
+  --line: #d9cfe6;
+  --mint: #7fe0c3;
+  --mint-dark: #1fae8a;
+  --muted: #6b6485;
+}
 
 * {
   box-sizing: border-box;
 }
 
-html {
+[hidden] {
+  display: none !important;
+}
+
+html,
+body {
+  margin: 0;
   width: 100%;
   min-height: 100%;
 }
 
 body {
-  margin: 0;
-  min-height: 100vh;
-  overflow-x: hidden;
-  background: #f5f3ef;
-}
-
-/* =====================================
-   MAIN LAYOUT
-===================================== */
-
-main {
-  width: 100%;
   min-height: 100vh;
 
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  display: grid;
+  place-items: center;
 
-  gap: clamp(10px, 4vw, 60px);
+  padding: 24px 0;
 
-  padding: 30px 5%;
+  background: radial-gradient(circle at 50% 20%, #2c3366, var(--bg) 60%);
+
+  font-family: "Fredoka", system-ui, sans-serif;
+  color: var(--ink);
 }
 
-#login-btn a {
-  text-decoration: none;
+.wrap {
+  width: min(380px, 92vw);
 }
-/* =====================================
-   CHARACTER
-===================================== */
 
-#character-container {
-  flex: 1;
-  min-width: 0;
-  height: 80vh;
-  min-height: 400px;
+/* CHARACTER */
+
+#stage {
   position: relative;
+  z-index: 1;
+
+  height: 230px;
+  margin-bottom: -56px;
 }
 
-#character-container canvas {
+#c {
   width: 100%;
   height: 100%;
   display: block;
 }
 
-/* =====================================
-   LOGIN FORM
-===================================== */
+#stage.nogl::after {
+  content: "3D unavailable – the form still works";
 
-#login {
-  flex: 0 1 430px;
-  width: 100%;
-  max-width: 430px;
-  min-width: 0;
+  position: absolute;
+  inset: auto 0 70px;
 
-  display: flex;
-  flex-direction: column;
+  text-align: center;
+  color: #ffffff99;
 
-  gap: 14px;
-  padding: 35px;
-
-  background: #ffffff;
-  border: 1px solid #e8e5e0;
-  border-radius: 20px;
-
-  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.06);
+  font-size: 14px;
 }
 
-/* =====================================
-   LABELS
-===================================== */
+/* AUTH CARD */
+
+.card {
+  position: relative;
+  z-index: 2;
+
+  background: var(--card);
+
+  border-radius: 28px;
+
+  padding: 22px 26px 28px;
+
+  box-shadow: 0 24px 60px #0006;
+}
+
+/* CHARACTER MESSAGE */
+
+#say {
+  min-height: 24px;
+
+  margin: 0 0 14px;
+
+  text-align: center;
+
+  color: var(--muted);
+
+  font-size: 15px;
+}
+
+/* TABS */
+
+.tabs {
+  display: flex;
+  gap: 6px;
+
+  background: #ece3f4;
+
+  border-radius: 14px;
+
+  padding: 4px;
+
+  margin-bottom: 18px;
+}
+
+.tabs button {
+  flex: 1;
+
+  border: 0;
+
+  background: none;
+
+  padding: 9px;
+
+  border-radius: 11px;
+
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 500;
+
+  color: var(--muted);
+
+  cursor: pointer;
+}
+
+.tabs button[aria-selected="true"] {
+  background: #fff;
+
+  color: var(--ink);
+
+  box-shadow: 0 1px 4px #0002;
+}
+
+/* FORM */
+
+.f {
+  margin-bottom: 14px;
+}
 
 label {
-  font-size: clamp(20px, 3vw, 32px);
-}
+  display: block;
 
-/* =====================================
-   INPUTS
-===================================== */
+  font-size: 14px;
+  font-weight: 500;
+
+  margin: 0 0 6px;
+}
 
 input {
   width: 100%;
-  min-width: 0;
 
-  padding: 12px;
+  padding: 12px 14px;
 
+  border: 2px solid var(--line);
+
+  border-radius: 14px;
+
+  font-family: inherit;
   font-size: 16px;
-  font-family: Arial, sans-serif;
 
-  border: 1px solid #ddd;
-  border-radius: 8px;
+  background: #fff;
+  color: var(--ink);
 }
 
-/* =====================================
-   LOGIN BUTTON
-===================================== */
+input:focus {
+  outline: none;
 
-#login-btn {
+  border-color: var(--mint-dark);
+
+  box-shadow: 0 0 0 4px #7fe0c355;
+}
+
+/* BUTTON */
+
+.go {
   width: 100%;
+
+  margin-top: 6px;
 
   padding: 14px;
 
-  border: none;
-  border-radius: 8px;
+  border: 0;
 
-  background: #252b45;
-  color: white;
+  border-radius: 14px;
 
-  font-size: 18px;
-  font-weight: bold;
+  background: var(--mint);
+
+  color: var(--ink);
+
+  font-family: inherit;
+  font-size: 17px;
+  font-weight: 600;
 
   cursor: pointer;
-  margin-top: 10px;
+
+  transition: transform 0.15s;
 }
 
-/* =====================================
-   SIGNUP
-===================================== */
-
-#signup {
-  text-align: center;
-  font-size: 16px;
+.go:active {
+  transform: scale(0.97);
 }
 
-/* =====================================
-   TABLET
-===================================== */
+.go:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
 
-@media (max-width: 1040px) {
-  main {
-    gap: 10px;
-    padding: 20px;
+.go:focus-visible,
+.tabs button:focus-visible {
+  outline: 3px solid var(--mint-dark);
+  outline-offset: 2px;
+}
+
+/* NAME FIELD */
+
+#nameF {
+  display: none;
+}
+
+/* INSTALL BUTTON */
+
+#install-app-btn {
+  width: 100%;
+
+  margin-top: 14px;
+
+  padding: 12px;
+
+  border: 1px solid var(--mint-dark);
+
+  border-radius: 14px;
+
+  background: #e1f8ef;
+
+  color: var(--ink);
+
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 600;
+
+  cursor: pointer;
+}
+
+/* MOBILE */
+
+@media (max-width: 480px) {
+  body {
+    padding: 24px 0;
   }
 
-  #character-container {
-    height: 65vh;
-    min-height: 350px;
+  .wrap {
+    width: min(380px, 92vw);
   }
 
-  #login {
-    flex-basis: 380px;
-    padding: 25px;
+  #stage {
+    height: 230px;
+  }
+
+  .card {
+    padding: 22px 24px 26px;
   }
 }
 
-/* =====================================
-   MOBILE
-===================================== */
-
-@media (max-width: 650px) {
-  main {
-    flex-direction: column;
-    justify-content: flex-start;
-
-    gap: 0;
-
-    padding: 10px 18px 30px;
-  }
-
-  #character-container {
-    width: 100%;
-    flex: none;
-
-    height: 35vh;
-    min-height: 220px;
-    max-height: 300px;
-  }
-
-  #login {
-    width: 100%;
-    max-width: 430px;
-    flex: none;
-
-    padding: 24px;
-  }
-}
-
-/* =====================================
-   SMALL PHONES
-===================================== */
-
-@media (max-width: 400px) {
-  main {
-    padding: 8px 12px 24px;
-  }
-
-  #character-container {
-    height: 28vh;
-    min-height: 190px;
-    max-height: 240px;
-  }
-
-  #login {
-    padding: 20px;
-    gap: 12px;
-  }
-
-  label {
-    font-size: 21px;
-  }
-
-  input {
-    padding: 11px;
-    font-size: 16px;
-  }
-
-  #login-btn {
-    font-size: 16px;
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
   }
 }
