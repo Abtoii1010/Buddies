@@ -1,5 +1,7 @@
 from django.db import models
 from django.contrib.auth.models import User
+from django.utils import timezone
+from django.core.validators import MinValueValidator
 
 
 # ==========================================
@@ -8,26 +10,75 @@ from django.contrib.auth.models import User
 
 class Profile(models.Model):
 
+    PLAN_CHOICES = [
+        ("free", "Free"),
+        ("standard", "Standard"),
+        ("premium", "Premium"),
+    ]
+
+    SUBSCRIPTION_STATUS_CHOICES = [
+        ("free", "Free"),
+        ("active", "Active"),
+        ("expired", "Expired"),
+        ("cancelled", "Cancelled"),
+        ("pending", "Pending"),
+    ]
+
     user = models.OneToOneField(
         User,
         on_delete=models.CASCADE,
         related_name="profile"
     )
 
+    # PERSONAL INFORMATION
     date_of_birth = models.DateField(null=True, blank=True)
-
     gender = models.CharField(max_length=20, blank=True)
 
+    # COMPANION SETTINGS
     selected_companions = models.JSONField(default=list, blank=True)
-
     companion_name = models.CharField(max_length=100, blank=True)
-
     companion_personality = models.JSONField(default=list, blank=True)
-
     communication_style = models.CharField(max_length=100, blank=True)
-
     custom_instructions = models.TextField(blank=True)
 
+    # SUBSCRIPTION
+    plan = models.CharField(
+        max_length=20,
+        choices=PLAN_CHOICES,
+        default="free"
+    )
+
+    subscription_status = models.CharField(
+        max_length=20,
+        choices=SUBSCRIPTION_STATUS_CHOICES,
+        default="free"
+    )
+
+    subscription_started_at = models.DateTimeField(
+        null=True,
+        blank=True
+    )
+
+    subscription_expires_at = models.DateTimeField(
+        null=True,
+        blank=True
+    )
+
+    # DAILY MESSAGE USAGE
+    messages_used = models.PositiveIntegerField(default=0)
+
+    usage_date = models.DateField(
+        default=timezone.localdate
+    )
+
+    # MONTHLY VOICE USAGE
+    voice_minutes_used = models.PositiveIntegerField(default=0)
+
+    voice_usage_month = models.DateField(
+        default=timezone.localdate
+    )
+
+    # ACCOUNT CREATION
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
@@ -52,7 +103,6 @@ class Conversation(models.Model):
     )
 
     created_at = models.DateTimeField(auto_now_add=True)
-
     updated_at = models.DateTimeField(auto_now=True)
 
     def __str__(self):
@@ -63,7 +113,7 @@ class Conversation(models.Model):
 
 
 # ==========================================
-# CHAT MESSAGES
+# MESSAGES
 # ==========================================
 
 class Message(models.Model):
@@ -124,7 +174,6 @@ class CompanionMemory(models.Model):
     content = models.TextField()
 
     created_at = models.DateTimeField(auto_now_add=True)
-
     updated_at = models.DateTimeField(auto_now=True)
 
     def __str__(self):
@@ -132,3 +181,66 @@ class CompanionMemory(models.Model):
 
     class Meta:
         ordering = ["-updated_at"]
+
+
+# ==========================================
+# SUBSCRIPTION PAYMENT RECORDS
+# ==========================================
+
+class SubscriptionPayment(models.Model):
+
+    PAYMENT_STATUS_CHOICES = [
+        ("pending", "Pending"),
+        ("successful", "Successful"),
+        ("failed", "Failed"),
+        ("refunded", "Refunded"),
+    ]
+
+    PLAN_CHOICES = [
+        ("standard", "Standard"),
+        ("premium", "Premium"),
+    ]
+
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="subscription_payments"
+    )
+
+    plan = models.CharField(
+        max_length=20,
+        choices=PLAN_CHOICES
+    )
+
+    amount = models.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        validators=[MinValueValidator(0)]
+    )
+
+    currency = models.CharField(
+        max_length=10,
+        default="NGN"
+    )
+
+    payment_provider = models.CharField(
+        max_length=30,
+        blank=True
+    )
+
+    transaction_reference = models.CharField(
+        max_length=150,
+        unique=True
+    )
+
+    status = models.CharField(
+        max_length=20,
+        choices=PAYMENT_STATUS_CHOICES,
+        default="pending"
+    )
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"{self.user.email} - {self.plan} - {self.status}"

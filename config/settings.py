@@ -1,12 +1,13 @@
 import os
 from pathlib import Path
+from dotenv import load_dotenv
 
 import dj_database_url
 from django.core.exceptions import ImproperlyConfigured
 
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-
+load_dotenv(BASE_DIR / ".env")
 
 # ==========================================
 # SECURITY
@@ -45,7 +46,19 @@ SECURE_PROXY_SSL_HEADER = (
     "https",
 )
 
+ANTHROPIC_API_KEY = os.environ.get("ANTHROPIC_API_KEY")
 
+ANTHROPIC_MODEL = os.environ.get(
+    "ANTHROPIC_MODEL",
+    "claude-haiku-5-5"
+)
+# ==========================================
+# PAYSTACK
+# ==========================================
+
+PAYSTACK_PUBLIC_KEY = os.environ.get("PAYSTACK_PUBLIC_KEY")
+PAYSTACK_SECRET_KEY = os.environ.get("PAYSTACK_SECRET_KEY")
+PAYSTACK_BASE_URL = "https://api.paystack.co"
 # ==========================================
 # APPLICATIONS
 # ==========================================
