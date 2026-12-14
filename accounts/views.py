@@ -29,33 +29,29 @@ from .ai_engine import generate_ai_response
 # =====================================================
 # SUBSCRIPTION PLAN SETTINGS
 # =====================================================
-
 PLAN_LIMITS = {
     "free": {
-        "messages": 30,
+        "messages": 40,
         "companions": 1,
         "voice_minutes": 0,
         "price": 0,
-        "name": "Free",
+        "name": "Free"
     },
-
     "standard": {
-        "messages": 80,
+        "messages": 100,
         "companions": 3,
         "voice_minutes": 20,
         "price": 14.99,
-        "name": "Standard",
+        "name": "Standard"
     },
-
     "premium": {
-        "messages": 200,
+        "messages": 250,
         "companions": None,
         "voice_minutes": 60,
         "price": 29.99,
-        "name": "Premium",
+        "name": "Premium"
     },
 }
-
 
 # =====================================================
 # HELPER: GET PLAN DETAILS
