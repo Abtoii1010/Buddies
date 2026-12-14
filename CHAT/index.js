@@ -1,5 +1,6 @@
+// ```javascript
 // ==========================================
-// BUDDIES - DJANGO CHAT SYSTEM
+// BUDDIES - COMPLETE DJANGO CHAT SYSTEM
 // ==========================================
 
 const API_URL = "https://buddies-6c8q.onrender.com/api/accounts/";
@@ -28,7 +29,7 @@ async function apiRequest(endpoint, options = {}) {
     ...options,
     headers: {
       "Content-Type": "application/json",
-      "X-CSRFToken": csrfToken,
+      ...(csrfToken ? { "X-CSRFToken": csrfToken } : {}),
       ...options.headers,
     },
   });
@@ -36,7 +37,12 @@ async function apiRequest(endpoint, options = {}) {
   const result = await response.json();
 
   if (!response.ok) {
-    throw new Error(result.message || "Something went wrong.");
+    const error = new Error(result.message || "Something went wrong.");
+
+    error.status = response.status;
+    error.data = result;
+
+    throw error;
   }
 
   return result;
@@ -100,6 +106,70 @@ function displayCompanion(user) {
 }
 
 // ==========================================
+// UPDATE MESSAGE USAGE
+// ==========================================
+
+function updateMessageUsage(usage) {
+  if (!usage || !currentUser) return;
+
+  const remaining = Number(usage.messagesRemaining);
+  const limit = Number(usage.dailyLimit);
+  const used = Number(usage.messagesUsed);
+
+  if (
+    !Number.isFinite(remaining) ||
+    !Number.isFinite(limit) ||
+    !Number.isFinite(used)
+  ) {
+    console.error("Invalid message usage data:", usage);
+    return;
+  }
+
+  currentUser.messagesRemaining = remaining;
+  currentUser.dailyMessageLimit = limit;
+  currentUser.messagesUsed = used;
+
+  const remainingIds = [
+    "messagesRemaining",
+    "remainingMessages",
+    "messagesLeft",
+    "remainingCount",
+  ];
+
+  remainingIds.forEach((id) => {
+    const element = document.getElementById(id);
+
+    if (element) {
+      element.textContent = remaining;
+    }
+  });
+
+  const usageIds = ["messageUsage", "messagesUsage"];
+
+  usageIds.forEach((id) => {
+    const element = document.getElementById(id);
+
+    if (element) {
+      element.textContent = `${remaining} / ${limit} messages remaining`;
+    }
+  });
+
+  const progress = document.getElementById("messageProgress");
+
+  if (progress) {
+    const percentage = limit > 0 ? (used / limit) * 100 : 0;
+
+    progress.style.width = `${Math.min(100, percentage)}%`;
+  }
+
+  console.log("MESSAGE USAGE:", {
+    used,
+    limit,
+    remaining,
+  });
+}
+
+// ==========================================
 // DISPLAY MESSAGE
 // ==========================================
 
@@ -140,6 +210,14 @@ async function loadUser() {
 
   displayCompanion(currentUser);
 
+  updateMessageUsage({
+    messagesUsed: currentUser.messagesUsed,
+
+    dailyLimit: currentUser.dailyMessageLimit,
+
+    messagesRemaining: currentUser.messagesRemaining,
+  });
+
   console.log("Logged-in user:", currentUser.email);
 }
 
@@ -150,6 +228,7 @@ async function loadUser() {
 async function createNewConversation() {
   const result = await apiRequest("conversations/create/", {
     method: "POST",
+
     body: JSON.stringify({}),
   });
 
@@ -226,15 +305,21 @@ async function loadMessages() {
 
   if (messages.length === 0) {
     messagesContainer.innerHTML = `
+
       <div class="welcome-message">
+
         <div class="welcome-avatar">
+
           <img id="welcomeImage" alt="Companion">
+
         </div>
 
         <h2 id="welcomeName">Hello!</h2>
 
         <p>I'm glad you're here. What's on your mind today?</p>
+
       </div>
+
     `;
 
     displayCompanion(currentUser);
@@ -260,7 +345,22 @@ async function sendMessage(event) {
 
   if (!content) return;
 
+  if (!activeConversationId) {
+    alert("Please wait for your conversation to load.");
+
+    return;
+  }
+
+  if (currentUser && Number(currentUser.messagesRemaining) <= 0) {
+    alert(
+      "You've reached your daily message limit. Your allowance resets tomorrow.",
+    );
+
+    return;
+  }
+
   isSending = true;
+
   sendBtn.disabled = true;
 
   let typing = null;
@@ -268,15 +368,25 @@ async function sendMessage(event) {
   try {
     const result = await apiRequest(
       `conversations/${activeConversationId}/send/`,
+
       {
         method: "POST",
+
         body: JSON.stringify({ content }),
       },
     );
 
+    // UPDATE COUNTER FROM DJANGO RESPONSE
+
+    updateMessageUsage(result.usage);
+
+    // DISPLAY USER MESSAGE
+
     addMessage(result.user_message.content, result.user_message.role);
 
     messageInput.value = "";
+
+    // TYPING INDICATOR
 
     typing = document.createElement("div");
 
@@ -291,17 +401,36 @@ async function sendMessage(event) {
     await new Promise((resolve) => setTimeout(resolve, 1200));
 
     typing.remove();
+
     typing = null;
+
+    // DISPLAY AI RESPONSE
 
     addMessage(result.assistant_message.content, result.assistant_message.role);
 
-    console.log("Conversation saved successfully!");
+    console.log("Message sent successfully!", result.usage);
   } catch (error) {
-    if (typing) typing.remove();
+    if (typing) {
+      typing.remove();
+    }
 
     console.error("Message error:", error);
 
-    alert(error.message);
+    if (error.status === 429 && error.data?.limitReached) {
+      currentUser.messagesRemaining = 0;
+
+      updateMessageUsage({
+        messagesUsed: error.data.dailyLimit,
+
+        dailyLimit: error.data.dailyLimit,
+
+        messagesRemaining: 0,
+      });
+
+      alert(error.message);
+    } else {
+      alert(error.message);
+    }
   } finally {
     isSending = false;
 

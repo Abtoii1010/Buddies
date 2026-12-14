@@ -1,3 +1,4 @@
+// ```javascript
 // ==========================================
 // BUDDIES DASHBOARD
 // ==========================================
@@ -32,6 +33,113 @@ const companionImages = {
 };
 
 // ==========================================
+// PLAN DISPLAY
+// ==========================================
+
+function updatePlanUI(user) {
+  const planNames = {
+    free: "FREE PLAN",
+    standard: "STANDARD PLAN",
+    premium: "PREMIUM PLAN",
+  };
+
+  const plan = user.plan || "free";
+
+  const planName = planNames[plan] || "FREE PLAN";
+
+  document.querySelectorAll(".plan-badge").forEach((badge) => {
+    badge.textContent = planName;
+  });
+
+  const sidebarPlan = document.querySelector(".sidebar-bottom p");
+
+  if (sidebarPlan) {
+    sidebarPlan.textContent = planName;
+  }
+}
+
+// ==========================================
+// UPDATE DAILY MESSAGE USAGE
+// ==========================================
+
+function updateMessageUsage(user) {
+  const usageContainer = document.getElementById("usageContainer");
+
+  const usageText = document.getElementById("messageUsage");
+
+  const usageBar = document.getElementById("usageBar");
+
+  if (!usageContainer || !usageText || !usageBar) {
+    console.error("Message usage HTML elements not found.");
+    return;
+  }
+
+  // Require actual backend usage data.
+  const hasUsageData =
+    Object.prototype.hasOwnProperty.call(user, "messagesUsed") &&
+    Object.prototype.hasOwnProperty.call(user, "dailyMessageLimit") &&
+    Object.prototype.hasOwnProperty.call(user, "messagesRemaining");
+
+  if (!hasUsageData) {
+    usageContainer.style.display = "block";
+
+    usageText.textContent = "Unable to load message allowance.";
+
+    usageBar.style.width = "0%";
+
+    console.error("Django did not return message usage information.", user);
+
+    return;
+  }
+
+  const messagesUsed = Number(user.messagesUsed);
+
+  const dailyLimit = Number(user.dailyMessageLimit);
+
+  const messagesRemaining = Number(user.messagesRemaining);
+
+  if (
+    !Number.isFinite(messagesUsed) ||
+    !Number.isFinite(dailyLimit) ||
+    !Number.isFinite(messagesRemaining) ||
+    dailyLimit < 0 ||
+    messagesUsed < 0 ||
+    messagesRemaining < 0
+  ) {
+    usageText.textContent = "Invalid message allowance.";
+
+    console.error("Invalid usage values:", user);
+
+    return;
+  }
+
+  usageText.textContent = `${messagesRemaining} of ${dailyLimit} messages remaining today`;
+
+  const percentage =
+    dailyLimit > 0 ? Math.min(100, (messagesUsed / dailyLimit) * 100) : 0;
+
+  usageBar.style.width = `${percentage}%`;
+
+  usageContainer.style.display = "block";
+
+  // Display information only.
+  // Django remains the source of truth.
+
+  sessionStorage.setItem("buddiesPlan", user.plan || "free");
+
+  sessionStorage.setItem("messagesRemaining", String(messagesRemaining));
+
+  sessionStorage.setItem("dailyMessageLimit", String(dailyLimit));
+
+  console.log("DAILY MESSAGE USAGE:", {
+    plan: user.plan,
+    messagesUsed,
+    dailyLimit,
+    messagesRemaining,
+  });
+}
+
+// ==========================================
 // LOAD DASHBOARD
 // ==========================================
 
@@ -43,9 +151,8 @@ async function loadDashboard() {
     });
 
     if (response.status === 401) {
-      alert(
-        "Dashboard received 401: Django does not recognise your login session.",
-      );
+      alert("Your login session has expired. Please log in again.");
+
       return;
     }
 
@@ -67,10 +174,24 @@ async function loadDashboard() {
 
     const fullName = `${user.firstName || ""} ${user.lastName || ""}`.trim();
 
-    userName.textContent = fullName || "there";
+    if (userName) {
+      userName.textContent = fullName || "there";
+    }
 
     // ======================================
-    // GET COMPANION INFORMATION
+    // DISPLAY PLAN
+    // ======================================
+
+    updatePlanUI(user);
+
+    // ======================================
+    // DISPLAY MESSAGE USAGE
+    // ======================================
+
+    updateMessageUsage(user);
+
+    // ======================================
+    // COMPANION INFORMATION
     // ======================================
 
     const companionType = user.selectedCompanions?.[0] || "Your Companion";
@@ -87,35 +208,44 @@ async function loadDashboard() {
     // DISPLAY COMPANION DETAILS
     // ======================================
 
-    companionNameElement.textContent = companionName;
+    if (companionNameElement) {
+      companionNameElement.textContent = companionName;
+    }
 
-    companionTypeElement.textContent = companionType;
+    if (companionTypeElement) {
+      companionTypeElement.textContent = companionType;
+    }
 
-    personalityElement.textContent =
-      personality.length > 0
-        ? "Personality: " + personality.join(", ")
-        : "Your companion is ready to connect with you.";
+    if (personalityElement) {
+      personalityElement.textContent =
+        personality.length > 0
+          ? "Personality: " + personality.join(", ")
+          : "Your companion is ready to connect with you.";
+    }
 
     // ======================================
     // DISPLAY COMPANION IMAGE
     // ======================================
 
-    if (companionImages[companionType]) {
-      characterImage.src =
-        "../SIGN  UP 3/Img/" + companionImages[companionType];
+    if (characterImage) {
+      if (companionImages[companionType]) {
+        characterImage.src =
+          "../SIGN  UP 3/Img/" + companionImages[companionType];
 
-      characterImage.style.display = "block";
+        characterImage.style.display = "block";
 
-      characterImage.onerror = function () {
-        console.error("Companion image could not be loaded.");
+        characterImage.onerror = function () {
+          console.error("Companion image could not be loaded.");
+
+          characterImage.style.display = "none";
+        };
+      } else {
         characterImage.style.display = "none";
-      };
-    } else {
-      characterImage.style.display = "none";
+      }
     }
 
     // ======================================
-    // SAVE COMPANION DATA FOR OTHER PAGES
+    // SAVE COMPANION DATA
     // ======================================
 
     sessionStorage.setItem(
@@ -134,9 +264,11 @@ async function loadDashboard() {
     sessionStorage.setItem("email", user.email || "");
 
     console.log("Dashboard loaded successfully!");
+
     console.log("User:", user);
   } catch (error) {
     console.error("Dashboard error:", error);
+
     alert(
       "Could not load your dashboard. Please check your connection and try again.",
     );
@@ -144,16 +276,12 @@ async function loadDashboard() {
 }
 
 // ==========================================
-// UPGRADE BUTTON
+// UPGRADE PLAN
 // ==========================================
 
 document.getElementById("upgradeBtn")?.addEventListener("click", () => {
-  alert("More Buddies plans are coming soon!");
+  window.location.href = "../UPGRADE/index.html";
 });
-
-// ==========================================
-// START CHAT BUTTON
-// ==========================================
 
 // ==========================================
 // NOTIFICATIONS
@@ -164,7 +292,7 @@ document.querySelector(".notification-btn")?.addEventListener("click", () => {
 });
 
 // ==========================================
-// NEW CHAT BUTTON
+// NEW CHAT
 // ==========================================
 
 document.getElementById("newChatBtn")?.addEventListener("click", () => {
@@ -172,7 +300,8 @@ document.getElementById("newChatBtn")?.addEventListener("click", () => {
 });
 
 // ==========================================
-// LOAD
+// INITIALISE DASHBOARD
 // ==========================================
 
 loadDashboard();
+// ```

@@ -1,3 +1,4 @@
+<!-- ```html -->
 <!doctype html>
 <html lang="en">
   <head>
@@ -7,11 +8,66 @@
     <title>Buddies | Chat</title>
 
     <link rel="stylesheet" href="index.css" />
+
+    <style>
+      /* MESSAGE USAGE CARD */
+
+      .message-usage-card {
+        margin: 25px 15px;
+        padding: 18px;
+        background: rgba(255, 255, 255, 0.06);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        border-radius: 12px;
+      }
+
+      .message-usage-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 12px;
+      }
+
+      .message-usage-header p {
+        font-size: 13px;
+        margin: 0;
+      }
+
+      .message-usage-header strong {
+        font-size: 14px;
+      }
+
+      .message-progress-track {
+        width: 100%;
+        height: 7px;
+        background: rgba(255, 255, 255, 0.15);
+        border-radius: 20px;
+        overflow: hidden;
+      }
+
+      .message-progress-fill {
+        width: 0%;
+        height: 100%;
+        background: #8b7cf6;
+        border-radius: 20px;
+        transition: width 0.3s ease;
+      }
+
+      .message-usage-description {
+        margin-top: 10px;
+        font-size: 11px;
+        opacity: 0.7;
+      }
+
+      .message-limit-reached {
+        color: #ff7777;
+      }
+    </style>
   </head>
 
   <body>
     <div class="chat-container">
       <!-- SIDEBAR -->
+
       <aside class="chat-sidebar">
         <h2 class="logo">Buddies<span>.</span></h2>
 
@@ -34,15 +90,40 @@
           <span class="online-indicator"></span>
         </div>
 
+        <!-- MESSAGE USAGE -->
+
+        <div class="message-usage-card">
+          <div class="message-usage-header">
+            <p>Daily messages</p>
+
+            <strong>
+              <span id="messagesRemaining">--</span>
+              /
+              <span id="dailyMessageLimit">--</span>
+            </strong>
+          </div>
+
+          <div class="message-progress-track">
+            <div class="message-progress-fill" id="messageProgress"></div>
+          </div>
+
+          <p class="message-usage-description" id="messageUsage">
+            Loading your message allowance...
+          </p>
+        </div>
+
         <div class="sidebar-bottom">
-          <p>Free Plan</p>
+          <p id="planName">Free Plan</p>
+
           <button id="upgradeBtn">Upgrade Plan</button>
         </div>
       </aside>
 
       <!-- CHAT AREA -->
+
       <main class="chat-main">
         <!-- CHAT HEADER -->
+
         <header class="chat-header">
           <div class="header-companion">
             <div class="small-avatar">
@@ -51,7 +132,11 @@
 
             <div>
               <h3 id="headerName">Your Companion</h3>
-              <p><span class="online-indicator"></span> Ready to chat</p>
+
+              <p>
+                <span class="online-indicator"></span>
+                Ready to chat
+              </p>
             </div>
           </div>
 
@@ -59,6 +144,7 @@
         </header>
 
         <!-- MESSAGES -->
+
         <section class="messages" id="messages">
           <div class="welcome-message">
             <div class="welcome-avatar">
@@ -72,6 +158,7 @@
         </section>
 
         <!-- MESSAGE INPUT -->
+
         <footer class="chat-footer">
           <form id="messageForm">
             <input
@@ -96,3 +183,4 @@
     <script src="index.js"></script>
   </body>
 </html>
+<!-- ``` -->
