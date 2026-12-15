@@ -1,381 +1,1176 @@
-<script>
-  // ==========================================
-  // BUDDIES UPGRADE PAGE
-  // Django is the source of truth.
-  // Paystack is currently TEST MODE only.
-  // ==========================================
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#17132f" />
+    <title>Upgrade your Buddies plan</title>
 
-  const API_URL = "https://buddies-6c8q.onrender.com/api/accounts/";
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
 
-  const planNames = {
-    free: "Free",
-    standard: "Standard",
-    premium: "Premium",
-  };
-
-  const currentPlanName = document.getElementById("currentPlanName");
-  const currentPlanDetails = document.getElementById("currentPlanDetails");
-  const currentPlanStatus = document.getElementById("currentPlanStatus");
-  const planNotice = document.getElementById("planNotice");
-  const planButtons = document.querySelectorAll("[data-plan]");
-
-  let currentPlan = "free";
-  let csrfToken = "";
-  let checkoutInProgress = false;
-
-  // ==========================================
-  // NOTIFICATIONS
-  // ==========================================
-
-  function showNotice(message, type = "info") {
-    if (!planNotice) return;
-
-    planNotice.textContent = message;
-    planNotice.style.display = "block";
-
-    planNotice.style.background = type === "error" ? "#fff0f0" : "#fff8e9";
-
-    planNotice.style.borderColor = type === "error" ? "#f0caca" : "#f4dfb5";
-
-    planNotice.style.color = type === "error" ? "#8b2525" : "#73521b";
-  }
-
-  // ==========================================
-  // API REQUEST
-  // ==========================================
-
-  async function apiRequest(path, options = {}) {
-    const response = await fetch(`${API_URL}${path}`, {
-      credentials: "include",
-      ...options,
-      headers: {
-        ...(options.headers || {}),
-      },
-    });
-
-    let data = {};
-
-    try {
-      data = await response.json();
-    } catch (error) {
-      throw new Error("The server returned an unreadable response.");
-    }
-
-    if (!response.ok) {
-      if (response.status === 401) {
-        throw new Error("Your login session has expired. Please log in again.");
+    <style>
+      :root {
+        --bg: #f7f5fc;
+        --surface: #fff;
+        --ink: #211a3d;
+        --muted: #77718c;
+        --purple: #7255d8;
+        --purple-dark: #4c35a7;
+        --line: #e8e3f2;
+        --gold: #ffd27a;
+        --green: #2b9b73;
+        --red: #c74646;
+        --shadow: 0 18px 55px rgba(37, 24, 79, 0.09);
       }
 
-      throw new Error(
-        data.error || data.message || `Request failed (${response.status}).`,
-      );
-    }
+      * {
+        box-sizing: border-box;
+      }
 
-    return data;
-  }
+      body {
+        margin: 0;
+        color: var(--ink);
+        background: var(--bg);
+        font-family: "DM Sans", sans-serif;
+        line-height: 1.55;
+      }
 
-  // ==========================================
-  // CSRF SECURITY
-  // ==========================================
+      button {
+        font: inherit;
+      }
 
-  async function getCsrfToken() {
-    const data = await apiRequest("csrf/", {
-      method: "GET",
-    });
+      .topbar {
+        height: 72px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0 clamp(18px, 5vw, 68px);
+        background: rgba(255, 255, 255, 0.88);
+        border-bottom: 1px solid var(--line);
+      }
 
-    if (!data.csrfToken) {
-      throw new Error(
-        "Could not obtain a security token. Please refresh the page.",
-      );
-    }
+      .brand {
+        font:
+          800 1.35rem "Manrope",
+          sans-serif;
+        letter-spacing: -0.7px;
+      }
 
-    csrfToken = data.csrfToken;
+      .brand span {
+        color: var(--purple);
+      }
 
-    return csrfToken;
-  }
+      .back {
+        text-decoration: none;
+        color: var(--muted);
+        font-weight: 700;
+        border: 1px solid var(--line);
+        background: #fff;
+        border-radius: 12px;
+        padding: 9px 14px;
+      }
 
-  // ==========================================
-  // DISPLAY CURRENT PLAN
-  // ==========================================
+      .back:hover {
+        border-color: var(--purple);
+        color: var(--purple);
+      }
 
-  function setCurrentPlan(plan, user = {}) {
-    currentPlan = planNames[plan] ? plan : "free";
+      main {
+        width: min(1120px, calc(100% - 36px));
+        margin: 0 auto;
+        padding: 54px 0 70px;
+      }
 
-    currentPlanName.textContent = planNames[currentPlan];
+      .intro {
+        text-align: center;
+        margin: 0 auto 34px;
+      }
 
-    if (currentPlan === "free") {
-      currentPlanDetails.textContent =
-        "You're enjoying the Buddies Free experience.";
-    } else {
-      const expiry =
-        user.subscriptionEnd || user.subscription_end || user.planExpiresAt;
+      .eyebrow {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        color: var(--purple);
+        background: #eee9ff;
+        border-radius: 99px;
+        padding: 7px 13px;
+        font-size: 0.78rem;
+        font-weight: 800;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+      }
 
-      currentPlanDetails.textContent = expiry
-        ? `${planNames[currentPlan]} plan · Renewal/expiry: ${new Date(
-            expiry,
-          ).toLocaleDateString()}`
-        : `Your ${planNames[currentPlan]} plan is active on your account.`;
-    }
+      h1 {
+        font:
+          800 clamp(2rem, 5vw, 3.25rem)/1.12 "Manrope",
+          sans-serif;
+        letter-spacing: -1.7px;
+        margin: 17px 0 12px;
+      }
 
-    const status = String(
-      user.subscriptionStatus || user.subscription_status || "",
-    ).toLowerCase();
+      .intro p {
+        color: var(--muted);
+        max-width: 570px;
+        margin: 0 auto;
+        font-size: 1.04rem;
+      }
 
-    currentPlanStatus.textContent =
-      currentPlan === "free"
-        ? "FREE"
-        : status
-          ? status.replaceAll("_", " ").toUpperCase()
+      .current-plan {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        max-width: 700px;
+        margin: 0 auto 28px;
+        padding: 15px 19px;
+        background: #fff;
+        border: 1px solid var(--line);
+        border-radius: 15px;
+      }
+
+      .current-plan strong {
+        display: block;
+        font-size: 0.96rem;
+      }
+
+      .current-plan small {
+        color: var(--muted);
+      }
+
+      .status {
+        color: var(--green);
+        background: #e9f8f1;
+        padding: 6px 11px;
+        border-radius: 99px;
+        font-size: 0.78rem;
+        font-weight: 800;
+        white-space: nowrap;
+      }
+
+      .plans {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 18px;
+        align-items: stretch;
+      }
+
+      .plan {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+        padding: 27px 24px 23px;
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 21px;
+        box-shadow: 0 8px 28px rgba(37, 24, 79, 0.035);
+      }
+
+      .plan.standard {
+        border: 2px solid var(--purple);
+        box-shadow: var(--shadow);
+      }
+
+      .plan.premium {
+        color: #fff;
+        background: #211a3d;
+        border-color: #211a3d;
+      }
+
+      .ribbon {
+        position: absolute;
+        top: -13px;
+        left: 50%;
+        transform: translateX(-50%);
+        white-space: nowrap;
+        color: #38275f;
+        background: var(--gold);
+        padding: 5px 13px;
+        border-radius: 99px;
+        font-size: 0.74rem;
+        font-weight: 800;
+      }
+
+      .plan-name {
+        font:
+          800 1.35rem "Manrope",
+          sans-serif;
+        margin: 0 0 4px;
+      }
+
+      .plan-desc {
+        color: var(--muted);
+        min-height: 45px;
+        margin: 0 0 18px;
+        font-size: 0.9rem;
+      }
+
+      .premium .plan-desc {
+        color: #c8c1dc;
+      }
+
+      .price {
+        display: flex;
+        align-items: baseline;
+        gap: 5px;
+        margin-bottom: 2px;
+      }
+
+      .amount {
+        font:
+          800 2.65rem/1 "Manrope",
+          sans-serif;
+        letter-spacing: -1.5px;
+      }
+
+      .period {
+        color: var(--muted);
+        font-size: 0.88rem;
+      }
+
+      .premium .period {
+        color: #c8c1dc;
+      }
+
+      .billing-note {
+        color: var(--muted);
+        font-size: 0.78rem;
+        margin: 5px 0 19px;
+      }
+
+      .premium .billing-note {
+        color: #c8c1dc;
+      }
+
+      .limit {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 12px 13px;
+        border-radius: 12px;
+        background: #f3f0fc;
+        margin-bottom: 18px;
+      }
+
+      .premium .limit {
+        background: #342b53;
+      }
+
+      .limit b {
+        font:
+          800 1.12rem "Manrope",
+          sans-serif;
+      }
+
+      .limit span {
+        color: var(--muted);
+        font-size: 0.8rem;
+      }
+
+      .premium .limit span {
+        color: #d0c9e2;
+      }
+
+      .section-label {
+        color: var(--muted);
+        font-size: 0.73rem;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        margin: 0 0 10px;
+      }
+
+      .premium .section-label {
+        color: #c8c1dc;
+      }
+
+      ul {
+        list-style: none;
+        padding: 0;
+        margin: 0 0 24px;
+        display: grid;
+        gap: 11px;
+        flex: 1;
+      }
+
+      li {
+        display: flex;
+        gap: 9px;
+        align-items: flex-start;
+        font-size: 0.88rem;
+      }
+
+      .check {
+        color: var(--green);
+        font-weight: 900;
+      }
+
+      .premium .check {
+        color: var(--gold);
+      }
+
+      .cta {
+        display: block;
+        width: 100%;
+        border: 0;
+        border-radius: 12px;
+        padding: 13px 15px;
+        text-align: center;
+        font:
+          700 0.92rem "DM Sans",
+          sans-serif;
+        color: #fff;
+        background: var(--purple);
+        cursor: pointer;
+        transition: 0.2s;
+      }
+
+      .cta:hover {
+        background: var(--purple-dark);
+      }
+
+      .cta:disabled {
+        opacity: 0.65;
+        cursor: not-allowed;
+      }
+
+      .free .cta {
+        color: var(--ink);
+        background: #f0edf7;
+      }
+
+      .free .cta:hover {
+        background: #e7e1f3;
+      }
+
+      .premium .cta {
+        color: #241b3f;
+        background: var(--gold);
+      }
+
+      .premium .cta:hover {
+        background: #ffe0a0;
+      }
+
+      .fineprint {
+        text-align: center;
+        color: var(--muted);
+        font-size: 0.82rem;
+        margin: 24px auto 0;
+        max-width: 680px;
+      }
+
+      .comparison {
+        margin-top: 48px;
+        background: #fff;
+        border: 1px solid var(--line);
+        border-radius: 18px;
+        padding: 25px;
+        overflow: hidden;
+      }
+
+      .comparison h2 {
+        font:
+          800 1.35rem "Manrope",
+          sans-serif;
+        margin: 0 0 5px;
+      }
+
+      .comparison > p {
+        color: var(--muted);
+        margin: 0 0 18px;
+        font-size: 0.9rem;
+      }
+
+      .table-wrap {
+        overflow-x: auto;
+      }
+
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        min-width: 560px;
+        font-size: 0.86rem;
+      }
+
+      th,
+      td {
+        padding: 12px 10px;
+        text-align: center;
+        border-bottom: 1px solid var(--line);
+      }
+
+      th:first-child,
+      td:first-child {
+        text-align: left;
+      }
+
+      th {
+        font-weight: 800;
+      }
+
+      td:first-child {
+        color: var(--muted);
+      }
+
+      tr:last-child td {
+        border-bottom: 0;
+      }
+
+      .yes {
+        color: var(--green);
+        font-weight: 900;
+      }
+
+      .no {
+        color: #b6b1c3;
+      }
+
+      .notice {
+        display: none;
+        margin: 18px auto 0;
+        max-width: 620px;
+        padding: 13px 16px;
+        border-radius: 12px;
+        text-align: center;
+        font-size: 0.88rem;
+      }
+
+      .notice.info {
+        display: block;
+        background: #eee9ff;
+        border: 1px solid #d8cdfd;
+        color: #4c35a7;
+      }
+
+      .notice.success {
+        display: block;
+        background: #e9f8f1;
+        border: 1px solid #bce8d4;
+        color: #216c50;
+      }
+
+      .notice.error {
+        display: block;
+        background: #fff0f0;
+        border: 1px solid #f2caca;
+        color: var(--red);
+      }
+
+      @media (max-width: 850px) {
+        .plans {
+          grid-template-columns: 1fr;
+          max-width: 520px;
+          margin: auto;
+          gap: 22px;
+        }
+
+        .plan.standard {
+          order: -1;
+        }
+        .plan-desc {
+          min-height: 0;
+        }
+        .comparison {
+          padding: 19px 14px;
+        }
+      }
+
+      @media (max-width: 480px) {
+        main {
+          padding-top: 38px;
+        }
+        .topbar {
+          height: 64px;
+        }
+        .current-plan {
+          align-items: flex-start;
+        }
+        .amount {
+          font-size: 2.35rem;
+        }
+        .plan {
+          padding: 24px 20px 20px;
+        }
+        .back {
+          font-size: 0.8rem;
+        }
+      }
+    </style>
+  </head>
+
+  <body>
+    <header class="topbar">
+      <div class="brand">buddies<span>.</span></div>
+      <a class="back" href="../DASHBOARD/index.html">← Back to dashboard</a>
+    </header>
+
+    <main>
+      <section class="intro">
+        <span class="eyebrow">✦ Your experience, your choice</span>
+        <h1>Find the plan that feels right.</h1>
+        <p>
+          Start with one buddy, then unlock more ways to connect as your needs
+          grow. No pressure — your Free plan is always here.
+        </p>
+      </section>
+
+      <section class="current-plan" aria-label="Current subscription">
+        <div>
+          <strong
+            >Your current plan:
+            <span id="currentPlanName">Loading...</span></strong
+          >
+          <small id="currentPlanDetails"
+            >Checking your Buddies account...</small
+          >
+        </div>
+        <span class="status" id="currentPlanStatus">CHECKING</span>
+      </section>
+
+      <section class="plans" aria-label="Available plans">
+        <article class="plan free">
+          <h2 class="plan-name">Free</h2>
+          <p class="plan-desc">
+            A lovely place to start getting to know your buddy.
+          </p>
+
+          <div class="price">
+            <span class="amount">$0</span>
+            <span class="period">/ forever</span>
+          </div>
+
+          <p class="billing-note">No payment required</p>
+
+          <div class="limit">
+            <b>40</b>
+            <span>messages every day</span>
+          </div>
+
+          <p class="section-label">What's included</p>
+
+          <ul>
+            <li><span class="check">✓</span><span>Choose 1 companion</span></li>
+            <li>
+              <span class="check">✓</span><span>Natural AI conversations</span>
+            </li>
+            <li>
+              <span class="check">✓</span
+              ><span>Basic companion personality settings</span>
+            </li>
+            <li>
+              <span class="check">✓</span><span>Conversation history</span>
+            </li>
+            <li><span class="check">✓</span><span>Basic memory</span></li>
+          </ul>
+
+          <button class="cta" type="button" data-plan="free" disabled>
+            Current plan
+          </button>
+        </article>
+
+        <article class="plan standard">
+          <span class="ribbon">MOST POPULAR</span>
+
+          <h2 class="plan-name">Standard</h2>
+          <p class="plan-desc">
+            For people who want more room for conversations and connection.
+          </p>
+
+          <div class="price">
+            <span class="amount">$14.99</span>
+            <span class="period">/ month</span>
+          </div>
+
+          <p class="billing-note">Displayed in USD · Test checkout in NGN</p>
+
+          <div class="limit">
+            <b>100</b>
+            <span>messages every day</span>
+          </div>
+
+          <p class="section-label">Everything in Free, plus</p>
+
+          <ul>
+            <li>
+              <span class="check">✓</span><span>Choose up to 3 companions</span>
+            </li>
+            <li>
+              <span class="check">✓</span
+              ><span>More advanced personality customization</span>
+            </li>
+            <li>
+              <span class="check">✓</span
+              ><span>Enhanced conversational memory</span>
+            </li>
+            <li>
+              <span class="check">✓</span
+              ><span>More contextual, expressive responses</span>
+            </li>
+            <li>
+              <span class="check">✓</span><span>Longer response allowance</span>
+            </li>
+            <li>
+              <span class="check">✓</span
+              ><span>Priority processing when available</span>
+            </li>
+          </ul>
+
+          <button class="cta" type="button" data-plan="standard">
+            Upgrade to Standard
+          </button>
+        </article>
+
+        <article class="plan premium">
+          <h2 class="plan-name">Premium</h2>
+          <p class="plan-desc">
+            The fullest Buddies experience, with every companion unlocked.
+          </p>
+
+          <div class="price">
+            <span class="amount">$29.99</span>
+            <span class="period">/ month</span>
+          </div>
+
+          <p class="billing-note">Displayed in USD · Test checkout in NGN</p>
+
+          <div class="limit">
+            <b>250</b>
+            <span>messages every day</span>
+          </div>
+
+          <p class="section-label">Everything in Standard, plus</p>
+
+          <ul>
+            <li>
+              <span class="check">✓</span><span>Access to all companions</span>
+            </li>
+            <li>
+              <span class="check">✓</span
+              ><span>Advanced companion customization</span>
+            </li>
+            <li>
+              <span class="check">✓</span
+              ><span>More extensive conversational memory</span>
+            </li>
+            <li>
+              <span class="check">✓</span
+              ><span>Most capable available conversation model</span>
+            </li>
+            <li>
+              <span class="check">✓</span
+              ><span>Voice assistant when launched</span>
+            </li>
+            <li>
+              <span class="check">✓</span
+              ><span>Early access to selected new features</span>
+            </li>
+          </ul>
+
+          <button class="cta" type="button" data-plan="premium">
+            Upgrade to Premium
+          </button>
+        </article>
+      </section>
+
+      <p class="fineprint">
+        Message allowances reset daily. Prices are displayed in USD. During
+        testing, checkout uses Nigerian Naira. Test payments are one-time
+        payments and do not automatically renew.
+      </p>
+
+      <div
+        class="notice"
+        id="planNotice"
+        role="status"
+        aria-live="polite"
+      ></div>
+
+      <section class="comparison">
+        <h2>Compare the plans</h2>
+        <p>See what changes when you upgrade.</p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Feature</th>
+                <th>Free</th>
+                <th>Standard</th>
+                <th>Premium</th>
+              </tr>
+            </thead>
+
+            <tbody>
+              <tr>
+                <td>Daily messages</td>
+                <td>40</td>
+                <td>100</td>
+                <td>250</td>
+              </tr>
+
+              <tr>
+                <td>Companions</td>
+                <td>1</td>
+                <td>Up to 3</td>
+                <td>All</td>
+              </tr>
+
+              <tr>
+                <td>Personality settings</td>
+                <td>Basic</td>
+                <td>Advanced</td>
+                <td>Full</td>
+              </tr>
+
+              <tr>
+                <td>Conversation memory</td>
+                <td>Basic</td>
+                <td>Enhanced</td>
+                <td>Advanced</td>
+              </tr>
+
+              <tr>
+                <td>Advanced conversation model</td>
+                <td class="no">—</td>
+                <td class="yes">✓</td>
+                <td class="yes">✓</td>
+              </tr>
+
+              <tr>
+                <td>Voice assistant</td>
+                <td class="no">—</td>
+                <td class="no">—</td>
+                <td>When launched</td>
+              </tr>
+
+              <tr>
+                <td>Early feature access</td>
+                <td class="no">—</td>
+                <td class="no">—</td>
+                <td class="yes">✓</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+
+    <script>
+      "use strict";
+
+      // ==========================================
+      // BUDDIES UPGRADE PAGE
+      // ==========================================
+
+      const API_URL = "https://buddies-6c8q.onrender.com/api/accounts/";
+
+      const PLAN_NAMES = {
+        free: "Free",
+        standard: "Standard",
+        premium: "Premium",
+      };
+
+      const PLAN_LIMITS = {
+        free: 40,
+        standard: 100,
+        premium: 250,
+      };
+
+      const PLAN_PRICES = {
+        standard: "$14.99",
+        premium: "$29.99",
+      };
+
+      let currentPlan = "free";
+      let isProcessingPayment = false;
+
+      const currentPlanName = document.getElementById("currentPlanName");
+      const currentPlanDetails = document.getElementById("currentPlanDetails");
+      const currentPlanStatus = document.getElementById("currentPlanStatus");
+      const planNotice = document.getElementById("planNotice");
+      const planButtons = document.querySelectorAll("[data-plan]");
+
+      // ==========================================
+      // NOTIFICATIONS
+      // ==========================================
+
+      function showNotice(message, type = "info") {
+        planNotice.textContent = message;
+        planNotice.className = `notice ${type}`;
+        planNotice.style.display = "block";
+
+        planNotice.scrollIntoView({
+          behavior: "smooth",
+          block: "nearest",
+        });
+      }
+
+      function hideNotice() {
+        planNotice.textContent = "";
+        planNotice.className = "notice";
+        planNotice.style.display = "none";
+      }
+
+      // ==========================================
+      // API HELPERS
+      // ==========================================
+
+      async function apiRequest(endpoint, options = {}) {
+        const response = await fetch(API_URL + endpoint, {
+          credentials: "include",
+          ...options,
+          headers: {
+            ...(options.headers || {}),
+          },
+        });
+
+        let data = {};
+
+        try {
+          data = await response.json();
+        } catch {
+          throw new Error("The server returned an invalid response.");
+        }
+
+        if (!response.ok) {
+          throw new Error(
+            data.error ||
+              data.message ||
+              data.detail ||
+              `Request failed (${response.status}).`,
+          );
+        }
+
+        return data;
+      }
+
+      // ==========================================
+      // CSRF TOKEN
+      // ==========================================
+
+      function getCookie(name) {
+        const cookies = document.cookie ? document.cookie.split(";") : [];
+
+        for (const cookie of cookies) {
+          const trimmed = cookie.trim();
+
+          if (trimmed.startsWith(name + "=")) {
+            return decodeURIComponent(trimmed.substring(name.length + 1));
+          }
+        }
+
+        return null;
+      }
+
+      async function getCSRFToken() {
+        const cookieToken = getCookie("csrftoken");
+
+        if (cookieToken) {
+          return cookieToken;
+        }
+
+        const data = await apiRequest("csrf/");
+
+        const token =
+          data.csrfToken || data.csrf_token || getCookie("csrftoken");
+
+        if (!token) {
+          throw new Error(
+            "Could not obtain a security token. Please refresh the page.",
+          );
+        }
+
+        return token;
+      }
+
+      // ==========================================
+      // ACCOUNT INFORMATION
+      // ==========================================
+
+      function findAccountPlan(data) {
+        const possibleValues = [
+          data?.plan,
+          data?.profile?.plan,
+          data?.account?.plan,
+          data?.subscription?.plan,
+          data?.user?.plan,
+        ];
+
+        for (const value of possibleValues) {
+          if (typeof value === "string") {
+            const normalized = value.toLowerCase();
+
+            if (PLAN_NAMES[normalized]) {
+              return normalized;
+            }
+          }
+        }
+
+        return "free";
+      }
+
+      function updatePlanButtons() {
+        planButtons.forEach((button) => {
+          const plan = button.dataset.plan;
+
+          button.disabled = false;
+
+          if (plan === currentPlan) {
+            button.textContent = "Your current plan";
+            button.disabled = true;
+            return;
+          }
+
+          if (plan === "free") {
+            button.textContent = "Free plan";
+            button.disabled = true;
+            return;
+          }
+
+          button.textContent =
+            plan === "standard" ? "Upgrade to Standard" : "Upgrade to Premium";
+        });
+      }
+
+      function setCurrentPlan(data) {
+        currentPlan = findAccountPlan(data);
+
+        const planName = PLAN_NAMES[currentPlan];
+
+        currentPlanName.textContent = planName;
+
+        currentPlanDetails.textContent =
+          currentPlan === "free"
+            ? "You're enjoying the Buddies Free experience."
+            : `Your ${planName} plan includes ${PLAN_LIMITS[currentPlan]} messages every day.`;
+
+        const subscriptionStatus =
+          data?.subscription_status ||
+          data?.profile?.subscription_status ||
+          data?.subscription?.status ||
+          "";
+
+        currentPlanStatus.textContent = subscriptionStatus
+          ? String(subscriptionStatus).toUpperCase()
           : "ACTIVE";
 
-    planButtons.forEach((button) => {
-      const selected = button.dataset.plan === currentPlan;
+        updatePlanButtons();
 
-      if (button.dataset.plan === "free") {
-        button.textContent = selected ? "Your current plan" : "Free plan";
-      } else {
-        button.textContent = selected
-          ? "Your current plan"
-          : `Upgrade to ${planNames[button.dataset.plan]}`;
+        // Keep a display-only copy for convenience.
+        // The backend remains the source of truth.
+        localStorage.setItem("buddiesPlan", currentPlan);
       }
 
-      button.disabled = selected;
+      async function loadAccount() {
+        try {
+          const data = await apiRequest("me/");
+          setCurrentPlan(data);
+          return true;
+        } catch (error) {
+          currentPlanName.textContent = "Unavailable";
+          currentPlanDetails.textContent =
+            "We couldn't load your account. Please sign in again.";
 
-      button.style.opacity = selected ? ".72" : "1";
+          currentPlanStatus.textContent = "NOT CONNECTED";
 
-      button.style.cursor = selected ? "default" : "pointer";
-    });
-  }
+          updatePlanButtons();
 
-  // ==========================================
-  // LOAD ACCOUNT FROM DJANGO
-  // ==========================================
+          showNotice(error.message, "error");
 
-  async function loadAccount() {
-    const data = await apiRequest("me/", {
-      method: "GET",
-    });
-
-    if (!data.success || !data.user) {
-      throw new Error("Unable to load your Buddies account.");
-    }
-
-    const user = data.user;
-
-    setCurrentPlan(String(user.plan || "free").toLowerCase(), user);
-
-    sessionStorage.setItem(
-      "buddiesPlan",
-      String(user.plan || "free").toLowerCase(),
-    );
-
-    localStorage.setItem(
-      "buddiesPlan",
-      String(user.plan || "free").toLowerCase(),
-    );
-
-    return user;
-  }
-
-  // ==========================================
-  // LOAD PRICES FROM DJANGO
-  // ==========================================
-
-  async function loadPrices() {
-    const data = await apiRequest("payments/prices/", {
-      method: "GET",
-    });
-
-    if (!data.success || !data.plans) {
-      return;
-    }
-
-    ["standard", "premium"].forEach((plan) => {
-      const details = data.plans[plan];
-
-      if (!details) return;
-
-      const card = document.querySelector(`.plan.${plan}`);
-
-      if (!card) return;
-
-      const amount = card.querySelector(".amount");
-      const period = card.querySelector(".period");
-      const limit = card.querySelector(".limit b");
-
-      const currency = data.displayCurrency || details.displayCurrency || "USD";
-
-      if (amount && details.displayPrice !== undefined) {
-        const numericPrice = Number(details.displayPrice);
-
-        amount.textContent = `${currency === "USD" ? "$" : currency + " "}${numericPrice.toFixed(2)}`;
+          return false;
+        }
       }
 
-      if (period) {
-        period.textContent = "/ month";
+      // ==========================================
+      // PAYMENT INITIALIZATION
+      // ==========================================
+
+      async function initializePayment(plan) {
+        if (isProcessingPayment) return;
+
+        if (!["standard", "premium"].includes(plan)) {
+          showNotice("Please select a valid paid plan.", "error");
+          return;
+        }
+
+        if (plan === currentPlan) {
+          showNotice("You are already using this plan.", "info");
+          return;
+        }
+
+        isProcessingPayment = true;
+        hideNotice();
+
+        const button = document.querySelector(`[data-plan="${plan}"]`);
+        const originalText = button.textContent;
+
+        button.disabled = true;
+        button.textContent = "Preparing checkout...";
+
+        try {
+          const csrfToken = await getCSRFToken();
+
+          const data = await apiRequest("payments/initialize/", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "X-CSRFToken": csrfToken,
+            },
+            body: JSON.stringify({
+              plan: plan,
+            }),
+          });
+
+          const checkoutUrl =
+            data.authorization_url ||
+            data.authorizationUrl ||
+            data.data?.authorization_url;
+
+          if (!checkoutUrl) {
+            throw new Error(
+              data.error ||
+                "The payment provider did not return a checkout link.",
+            );
+          }
+
+          if (!checkoutUrl.startsWith("https://")) {
+            throw new Error(
+              "The payment provider returned an invalid checkout link.",
+            );
+          }
+
+          // Remember the selected plan for the return process.
+          sessionStorage.setItem("buddiesPendingPlan", plan);
+
+          if (data.reference) {
+            sessionStorage.setItem("buddiesPaymentReference", data.reference);
+          }
+
+          showNotice("Taking you to the secure payment page...", "info");
+
+          window.location.href = checkoutUrl;
+        } catch (error) {
+          showNotice(error.message, "error");
+
+          button.disabled = false;
+          button.textContent = originalText;
+
+          isProcessingPayment = false;
+        }
       }
 
-      if (limit && details.messages !== undefined) {
-        limit.textContent = details.messages;
+      // ==========================================
+      // PAYMENT VERIFICATION
+      // ==========================================
+
+      async function verifyPayment() {
+        const params = new URLSearchParams(window.location.search);
+
+        const reference =
+          params.get("reference") ||
+          params.get("trxref") ||
+          sessionStorage.getItem("buddiesPaymentReference");
+
+        const paymentCancelled = params.get("status") === "cancelled";
+
+        if (paymentCancelled) {
+          showNotice(
+            "Payment was cancelled. Your current plan has not changed.",
+            "info",
+          );
+
+          cleanPaymentURL();
+          return;
+        }
+
+        if (!reference) {
+          return;
+        }
+
+        showNotice("Verifying your payment securely...", "info");
+
+        try {
+          const csrfToken = await getCSRFToken();
+
+          const result = await apiRequest("payments/verify/", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "X-CSRFToken": csrfToken,
+            },
+            body: JSON.stringify({
+              reference: reference,
+            }),
+          });
+
+          if (result.success === false) {
+            throw new Error(result.error || "Payment could not be verified.");
+          }
+
+          sessionStorage.removeItem("buddiesPendingPlan");
+          sessionStorage.removeItem("buddiesPaymentReference");
+
+          cleanPaymentURL();
+
+          showNotice(
+            "Payment verified! Your Buddies plan has been updated.",
+            "success",
+          );
+
+          await loadAccount();
+        } catch (error) {
+          showNotice(
+            error.message ||
+              "We couldn't verify your payment. Please contact support before trying again.",
+            "error",
+          );
+        }
       }
-    });
-  }
 
-  // ==========================================
-  // INITIALISE PAYSTACK CHECKOUT
-  // ==========================================
+      function cleanPaymentURL() {
+        const cleanURL = window.location.origin + window.location.pathname;
 
-  async function beginCheckout(plan, button) {
-    if (checkoutInProgress) return;
+        window.history.replaceState({}, document.title, cleanURL);
+      }
 
-    if (!planNames[plan] || plan === "free") return;
+      // ==========================================
+      // BUTTON EVENTS
+      // ==========================================
 
-    checkoutInProgress = true;
+      planButtons.forEach((button) => {
+        button.addEventListener("click", () => {
+          const plan = button.dataset.plan;
 
-    const originalText = button.textContent;
+          if (plan === "free") {
+            showNotice("You're already using the Free plan.", "info");
+            return;
+          }
 
-    button.disabled = true;
-
-    button.textContent = "Preparing secure checkout…";
-
-    try {
-      await getCsrfToken();
-
-      const data = await apiRequest("payments/initialize/", {
-        method: "POST",
-
-        headers: {
-          "Content-Type": "application/json",
-          "X-CSRFToken": csrfToken,
-        },
-
-        body: JSON.stringify({
-          plan: plan,
-        }),
+          initializePayment(plan);
+        });
       });
 
-      if (!data.success || !data.authorization_url || !data.reference) {
-        throw new Error(
-          data.error || "Could not start checkout. Please try again.",
-        );
+      // ==========================================
+      // PAGE STARTUP
+      // ==========================================
+
+      async function initialiseUpgradePage() {
+        const accountLoaded = await loadAccount();
+
+        if (!accountLoaded) {
+          return;
+        }
+
+        await verifyPayment();
       }
 
-      sessionStorage.setItem("buddiesPendingPaymentReference", data.reference);
-
-      window.location.assign(data.authorization_url);
-    } catch (error) {
-      showNotice(error.message || "Checkout could not be started.", "error");
-
-      button.disabled = false;
-
-      button.textContent = originalText;
-
-      checkoutInProgress = false;
-    }
-  }
-
-  // ==========================================
-  // VERIFY PAYMENT AFTER PAYSTACK REDIRECT
-  // ==========================================
-
-  async function verifyReturnedPayment() {
-    const params = new URLSearchParams(window.location.search);
-
-    const reference = params.get("reference") || params.get("trxref");
-
-    if (!reference) return false;
-
-    showNotice("Verifying your payment securely. Please wait…");
-
-    try {
-      await getCsrfToken();
-
-      const data = await apiRequest("payments/verify/", {
-        method: "POST",
-
-        headers: {
-          "Content-Type": "application/json",
-          "X-CSRFToken": csrfToken,
-        },
-
-        body: JSON.stringify({
-          reference: reference,
-        }),
-      });
-
-      if (!data.success) {
-        throw new Error(
-          data.error ||
-            data.message ||
-            "Payment verification was unsuccessful.",
-        );
-      }
-
-      sessionStorage.removeItem("buddiesPendingPaymentReference");
-
-      window.history.replaceState({}, document.title, window.location.pathname);
-
-      await loadAccount();
-
-      showNotice(
-        data.message || "Payment verified. Your Buddies plan has been updated.",
-      );
-
-      return true;
-    } catch (error) {
-      showNotice(
-        error.message ||
-          "We couldn't verify that payment. Please contact support before trying again.",
-        "error",
-      );
-
-      return false;
-    }
-  }
-
-  // ==========================================
-  // PLAN BUTTON EVENTS
-  // ==========================================
-
-  planButtons.forEach((button) => {
-    button.addEventListener("click", () => {
-      beginCheckout(button.dataset.plan, button);
-    });
-  });
-
-  // ==========================================
-  // INITIALISE UPGRADE PAGE
-  // ==========================================
-
-  async function initialiseUpgradePage() {
-    try {
-      // Django determines the actual account plan.
-      await loadAccount();
-
-      // Retrieve prices from backend.
-      await loadPrices();
-
-      // Check whether Paystack returned the customer.
-      await verifyReturnedPayment();
-    } catch (error) {
-      console.error("UPGRADE PAGE ERROR:", error);
-
-      showNotice(
-        error.message ||
-          "Could not load your account. Please refresh the page.",
-        "error",
-      );
-
-      if (
-        error.message &&
-        error.message.toLowerCase().includes("session has expired")
-      ) {
-        setTimeout(() => {
-          window.location.href = "../form/index.html";
-        }, 1800);
-      }
-    }
-  }
-
-  initialiseUpgradePage();
-</script>
+      initialiseUpgradePage();
+    </script>
+  </body>
+</html>
