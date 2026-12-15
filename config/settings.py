@@ -9,6 +9,7 @@ from django.core.exceptions import ImproperlyConfigured
 BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR / ".env")
 
+
 # ==========================================
 # SECURITY
 # ==========================================
@@ -40,11 +41,15 @@ if render_hostname:
     ALLOWED_HOSTS.append(render_hostname)
 
 
-# Render HTTPS support
 SECURE_PROXY_SSL_HEADER = (
     "HTTP_X_FORWARDED_PROTO",
     "https",
 )
+
+
+# ==========================================
+# ANTHROPIC AI
+# ==========================================
 
 ANTHROPIC_API_KEY = os.environ.get("ANTHROPIC_API_KEY")
 
@@ -52,13 +57,54 @@ ANTHROPIC_MODEL = os.environ.get(
     "ANTHROPIC_MODEL",
     "claude-haiku-5-5"
 )
+
+
 # ==========================================
 # PAYSTACK
 # ==========================================
 
 PAYSTACK_PUBLIC_KEY = os.environ.get("PAYSTACK_PUBLIC_KEY")
 PAYSTACK_SECRET_KEY = os.environ.get("PAYSTACK_SECRET_KEY")
+
 PAYSTACK_BASE_URL = "https://api.paystack.co"
+
+# Currency actually charged during testing
+PAYSTACK_CURRENCY = os.environ.get(
+    "PAYSTACK_CURRENCY",
+    "NGN"
+)
+
+# Currency displayed to customers
+PAYSTACK_DISPLAY_CURRENCY = "USD"
+
+# Testing prices in Naira
+PLAN_TEST_PRICES = {
+    "standard": 15000,
+    "premium": 30000,
+}
+
+# Prices displayed on the Buddies frontend
+PLAN_DISPLAY_PRICES = {
+    "standard": 14.99,
+    "premium": 29.99,
+}
+
+PAYSTACK_STANDARD_PLAN_CODE = os.environ.get(
+    "PAYSTACK_STANDARD_PLAN_CODE",
+    ""
+)
+
+PAYSTACK_PREMIUM_PLAN_CODE = os.environ.get(
+    "PAYSTACK_PREMIUM_PLAN_CODE",
+    ""
+)
+
+PAYSTACK_CALLBACK_URL = os.environ.get(
+    "PAYSTACK_CALLBACK_URL",
+    ""
+)
+
+
 # ==========================================
 # APPLICATIONS
 # ==========================================
@@ -212,6 +258,7 @@ CORS_ALLOWED_ORIGINS = [
 
 CORS_ALLOW_CREDENTIALS = True
 
+
 # ==========================================
 # CSRF
 # ==========================================
@@ -228,15 +275,7 @@ SESSION_COOKIE_SECURE = not DEBUG
 CSRF_COOKIE_SAMESITE = "None" if not DEBUG else "Lax"
 SESSION_COOKIE_SAMESITE = "None" if not DEBUG else "Lax"
 
-# Allow the frontend to send the CSRF cookie
 CSRF_COOKIE_HTTPONLY = False
-
-# Cross-site cookies for Vercel frontend + Render backend
-CSRF_COOKIE_SECURE = not DEBUG
-SESSION_COOKIE_SECURE = not DEBUG
-
-CSRF_COOKIE_SAMESITE = "None" if not DEBUG else "Lax"
-SESSION_COOKIE_SAMESITE = "None" if not DEBUG else "Lax"
 
 
 # ==========================================

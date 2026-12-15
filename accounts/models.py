@@ -64,6 +64,25 @@ class Profile(models.Model):
         blank=True
     )
 
+    # PAYSTACK REFERENCES
+    paystack_customer_code = models.CharField(
+        max_length=100,
+        blank=True,
+        default=""
+    )
+
+    paystack_subscription_code = models.CharField(
+        max_length=150,
+        blank=True,
+        default=""
+    )
+    
+    paystack_email_token = models.CharField(
+        max_length=255,
+        blank=True,
+        default=""
+    ) 
+
     # DAILY MESSAGE USAGE
     messages_used = models.PositiveIntegerField(default=0)
 
@@ -220,17 +239,23 @@ class SubscriptionPayment(models.Model):
 
     currency = models.CharField(
         max_length=10,
-        default="NGN"
+        default="USD"
     )
 
     payment_provider = models.CharField(
         max_length=30,
-        blank=True
+        default="paystack"
     )
 
     transaction_reference = models.CharField(
         max_length=150,
         unique=True
+    )
+
+    paystack_subscription_code = models.CharField(
+        max_length=150,
+        blank=True,
+        default=""
     )
 
     status = models.CharField(

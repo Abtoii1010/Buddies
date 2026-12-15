@@ -772,10 +772,18 @@ if (installButton) {
 
     /* OTHER BROWSERS */
 
+    const isEdge = /edg\//i.test(window.navigator.userAgent);
+
     alert(
-      "Buddies installation is not available yet.\n\n" +
-        "Open your browser menu and look for " +
-        '"Install Buddies" or "Add to Home Screen".',
+      isEdge
+        ? "To install Buddies:\n\n" +
+            "1. Click the ⋯ menu in Edge (top right).\n" +
+            '2. Choose "Apps" → "Install this site as an app".\n' +
+            "3. Click Install."
+        : "To install Buddies:\n\n" +
+            "1. Click the ⋮ menu in Chrome (top right).\n" +
+            '2. Choose "Cast, save and share" → "Install page as app".\n' +
+            "3. Click Install.",
     );
   });
 }
