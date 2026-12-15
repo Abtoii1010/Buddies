@@ -339,9 +339,24 @@ button {
   }
 
   .sidebar-bottom {
-    display: none;
+    display: block;
+    border-top: 1px solid #eeeef4;
+    padding-top: 15px;
+    margin-top: 15px;
   }
 
+  .sidebar-bottom p {
+    margin-bottom: 10px;
+  }
+
+  #upgradeBtn {
+    width: 100%;
+    padding: 13px;
+    background: #8065e8;
+    color: white;
+    border-radius: 9px;
+    font-weight: bold;
+  }
   .main-content {
     padding: 22px 16px;
   }
