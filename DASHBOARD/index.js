@@ -93,44 +93,41 @@ function escapeHTML(value) {
 }
 
 // ==========================================
-// CSRF COOKIE
+// ==========================================
+// CSRF TOKEN
 // ==========================================
 
-function getCookie(name) {
-  const cookies = document.cookie.split(";");
-
-  for (const cookie of cookies) {
-    const trimmed = cookie.trim();
-
-    if (trimmed.startsWith(name + "=")) {
-      return decodeURIComponent(trimmed.substring(name.length + 1));
-    }
-  }
-
-  return null;
-}
+let csrfToken = null;
 
 async function ensureCSRFToken() {
-  let token = getCookie("csrftoken");
+  try {
+    const response = await fetch(`${API_URL}csrf/`, {
+      method: "GET",
+      credentials: "include",
+      cache: "no-store",
+    });
 
-  if (token) {
-    return token;
-  }
+    if (!response.ok) {
+      throw new Error(`CSRF request failed: ${response.status}`);
+    }
 
-  await fetch(`${API_URL}csrf/`, {
-    method: "GET",
-    credentials: "include",
-  });
+    const result = await response.json();
 
-  token = getCookie("csrftoken");
+    if (!result.success || !result.csrfToken) {
+      throw new Error("Server did not provide a CSRF token.");
+    }
 
-  if (!token) {
+    csrfToken = result.csrfToken;
+
+    console.log("CSRF TOKEN OBTAINED SUCCESSFULLY");
+
+    return csrfToken;
+  } catch (error) {
+    console.error("CSRF TOKEN ERROR:", error);
+
     throw new Error("Could not obtain security token. Please refresh.");
   }
-
-  return token;
 }
-
 // ==========================================
 // API REQUESTS
 // ==========================================
