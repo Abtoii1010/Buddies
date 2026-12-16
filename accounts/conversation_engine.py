@@ -8,16 +8,52 @@ from .memory_engine import (
 
 
 # ==========================================
+# ACTIVE COMPANION SETTINGS
+# ==========================================
+
+def get_active_settings(profile):
+
+    active = profile.active_companion
+
+    settings_data = profile.companion_settings or {}
+
+    if active and active in settings_data:
+
+        companion = settings_data[active]
+
+        if isinstance(companion, dict):
+            return companion
+
+    return {
+        "name": profile.companion_name or "Buddy",
+        "personality": profile.companion_personality or ["Friendly"],
+        "communicationStyle": (
+            profile.communication_style or "Casual and natural"
+        ),
+        "customInstructions": profile.custom_instructions or "",
+    }
+
+
+# ==========================================
 # TEXT UTILITIES
 # ==========================================
 
 def clean_text(text):
-    return re.sub(r"\s+", " ", text.lower().strip())
+
+    return re.sub(
+        r"\s+",
+        " ",
+        text.lower().strip()
+    )
 
 
 def contains_phrase(text, phrases):
+
     return any(
-        re.search(r"\b" + re.escape(phrase) + r"\b", text)
+        re.search(
+            r"\b" + re.escape(phrase) + r"\b",
+            text
+        )
         for phrase in phrases
     )
 
@@ -28,45 +64,49 @@ def contains_phrase(text, phrases):
 
 def get_personality(profile):
 
-    personalities = profile.companion_personality or []
+    settings_data = get_active_settings(profile)
+
+    personalities = settings_data.get(
+        "personality",
+        ["Friendly"]
+    )
 
     if isinstance(personalities, str):
         personalities = [personalities]
 
-    return [str(item).lower() for item in personalities]
+    return [
+        str(item).lower()
+        for item in personalities
+    ]
 
 
 def get_companion_type(profile):
 
-    companions = profile.selected_companions or []
-
-    if not companions:
-        return "friend"
-
-    companion = companions[0]
-
-    if isinstance(companion, dict):
-        companion = (
-            companion.get("name")
-            or companion.get("type")
-            or companion.get("title")
-            or "friend"
-        )
-
-    return str(companion).lower()
+    return (
+        profile.active_companion or "friend"
+    ).lower()
 
 
 def personality_style(profile):
 
     personalities = get_personality(profile)
 
-    if any("funny" in p or "humor" in p for p in personalities):
+    if any(
+        "funny" in p or "humor" in p
+        for p in personalities
+    ):
         return "funny"
 
-    if any("calm" in p or "quiet" in p for p in personalities):
+    if any(
+        "calm" in p or "quiet" in p
+        for p in personalities
+    ):
         return "calm"
 
-    if any("motivat" in p for p in personalities):
+    if any(
+        "motivat" in p
+        for p in personalities
+    ):
         return "motivational"
 
     return "caring"
@@ -187,7 +227,9 @@ def get_previous_topics(messages):
         if message.role != "user":
             continue
 
-        topic = detect_topic(clean_text(message.content))
+        topic = detect_topic(
+            clean_text(message.content)
+        )
 
         if topic and topic not in topics:
             topics.append(topic)
@@ -262,7 +304,9 @@ def choose_response(responses, messages):
         if clean_text(response) not in previous_responses
     ]
 
-    return random.choice(available or responses)
+    return random.choice(
+        available or responses
+    )
 
 
 # ==========================================
@@ -275,7 +319,9 @@ def get_last_topic(messages):
 
         if message.role == "user":
 
-            topic = detect_topic(clean_text(message.content))
+            topic = detect_topic(
+                clean_text(message.content)
+            )
 
             if topic:
                 return topic
@@ -342,24 +388,32 @@ def handle_exam_situation(text, messages):
 
 def generate_response(profile, conversation):
 
-    messages = get_conversation_history(conversation)
+    messages = get_conversation_history(
+        conversation
+    )
 
-    user_messages = get_user_messages(messages)
+    user_messages = get_user_messages(
+        messages
+    )
 
     if not user_messages:
-        return "Hey! I'm glad you're here. How has your day been?"
 
-    latest = clean_text(user_messages[-1])
+        return (
+            "Hey! I'm glad you're here. "
+            "How has your day been?"
+        )
+
+    latest = clean_text(
+        user_messages[-1]
+    )
 
     style = personality_style(profile)
 
-    # Save useful information from the latest message
     remember_user_information(
         conversation.user,
         user_messages[-1]
     )
 
-    # Retrieve relevant long-term memories
     memories = get_memory_context(
         conversation.user,
         latest
@@ -367,13 +421,13 @@ def generate_response(profile, conversation):
 
     topic = detect_topic(latest)
 
-    previous_topic = get_last_topic(messages[:-1])
+    previous_topic = get_last_topic(
+        messages[:-1]
+    )
 
     emotion = detect_emotion(latest)
 
-    # ======================================
     # GREETINGS
-    # ======================================
 
     if re.fullmatch(
         r"(hi|hello|hey|good morning|good afternoon|good evening)[!. ]*",
@@ -386,9 +440,7 @@ def generate_response(profile, conversation):
             "Hey, welcome back! How has your day treated you?"
         ], messages)
 
-    # ======================================
-    # LONG-TERM MEMORY QUESTIONS
-    # ======================================
+    # MEMORY QUESTIONS
 
     if contains_phrase(latest, [
         "do you remember",
@@ -410,7 +462,9 @@ def generate_response(profile, conversation):
                 + ". Is there something specific you'd like to revisit?"
             )
 
-        topics = get_previous_topics(messages[:-1])
+        topics = get_previous_topics(
+            messages[:-1]
+        )
 
         if topics:
 
@@ -425,9 +479,7 @@ def generate_response(profile, conversation):
             "but I don't have a saved memory to bring up yet."
         )
 
-    # ======================================
     # HOW ARE YOU?
-    # ======================================
 
     if contains_phrase(latest, [
         "how are you",
@@ -440,17 +492,16 @@ def generate_response(profile, conversation):
             "How have things been going on your side?"
         )
 
-    # ======================================
-    # EXAM SITUATION
-    # ======================================
+    # EXAMS
 
     if topic == "exams" or previous_topic == "exams":
 
-        return handle_exam_situation(latest, messages)
+        return handle_exam_situation(
+            latest,
+            messages
+        )
 
-    # ======================================
-    # EMOTIONAL RESPONSES
-    # ======================================
+    # EMOTIONS
 
     if emotion == "sad":
 
@@ -493,9 +544,7 @@ def generate_response(profile, conversation):
             "Which part are you finding difficult?"
         )
 
-    # ======================================
     # APOLOGIES
-    # ======================================
 
     if contains_phrase(latest, [
         "sorry", "apologize",
@@ -507,9 +556,7 @@ def generate_response(profile, conversation):
             "What happened that made you feel you needed to apologize?"
         )
 
-    # ======================================
     # THANK YOU
-    # ======================================
 
     if contains_phrase(latest, [
         "thank you", "thanks", "appreciate"
@@ -520,9 +567,7 @@ def generate_response(profile, conversation):
             "What else is on your mind?"
         )
 
-    # ======================================
     # PERSONALITY
-    # ======================================
 
     if style == "funny":
 
@@ -562,4 +607,7 @@ def generate_response(profile, conversation):
             "How do you feel about everything now?"
         ]
 
-    return choose_response(responses, messages)
+    return choose_response(
+        responses,
+        messages
+    )

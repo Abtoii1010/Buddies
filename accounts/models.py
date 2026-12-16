@@ -30,18 +30,79 @@ class Profile(models.Model):
         related_name="profile"
     )
 
+    # ==========================================
     # PERSONAL INFORMATION
+    # ==========================================
+
     date_of_birth = models.DateField(null=True, blank=True)
     gender = models.CharField(max_length=20, blank=True)
 
+    # ==========================================
     # COMPANION SETTINGS
-    selected_companions = models.JSONField(default=list, blank=True)
-    companion_name = models.CharField(max_length=100, blank=True)
-    companion_personality = models.JSONField(default=list, blank=True)
-    communication_style = models.CharField(max_length=100, blank=True)
-    custom_instructions = models.TextField(blank=True)
+    # ==========================================
 
+    # All companions selected by the user
+    selected_companions = models.JSONField(
+        default=list,
+        blank=True
+    )
+
+    # Currently active companion
+    active_companion = models.CharField(
+        max_length=100,
+        blank=True,
+        default=""
+    )
+
+    # Individual settings for each companion
+    companion_settings = models.JSONField(
+        default=dict,
+        blank=True
+    )
+
+    # ==========================================
+    # COMPANION REPLACEMENT TRACKING
+    # ==========================================
+
+    # Number of companion replacements used this month
+    companion_replacements_used = models.PositiveIntegerField(
+        default=0
+    )
+
+    # Month in which the replacement allowance applies
+    companion_replacement_month = models.DateField(
+        null=True,
+        blank=True
+    )
+
+    # ==========================================
+    # LEGACY COMPANION SETTINGS
+    # Preserved for compatibility
+    # ==========================================
+
+    companion_name = models.CharField(
+        max_length=100,
+        blank=True
+    )
+
+    companion_personality = models.JSONField(
+        default=list,
+        blank=True
+    )
+
+    communication_style = models.CharField(
+        max_length=100,
+        blank=True
+    )
+
+    custom_instructions = models.TextField(
+        blank=True
+    )
+
+    # ==========================================
     # SUBSCRIPTION
+    # ==========================================
+
     plan = models.CharField(
         max_length=20,
         choices=PLAN_CHOICES,
@@ -64,7 +125,10 @@ class Profile(models.Model):
         blank=True
     )
 
+    # ==========================================
     # PAYSTACK REFERENCES
+    # ==========================================
+
     paystack_customer_code = models.CharField(
         max_length=100,
         blank=True,
@@ -76,29 +140,44 @@ class Profile(models.Model):
         blank=True,
         default=""
     )
-    
+
     paystack_email_token = models.CharField(
         max_length=255,
         blank=True,
         default=""
-    ) 
+    )
 
+    # ==========================================
     # DAILY MESSAGE USAGE
-    messages_used = models.PositiveIntegerField(default=0)
+    # ==========================================
+
+    messages_used = models.PositiveIntegerField(
+        default=0
+    )
 
     usage_date = models.DateField(
         default=timezone.localdate
     )
 
+    # ==========================================
     # MONTHLY VOICE USAGE
-    voice_minutes_used = models.PositiveIntegerField(default=0)
+    # ==========================================
+
+    voice_minutes_used = models.PositiveIntegerField(
+        default=0
+    )
 
     voice_usage_month = models.DateField(
         default=timezone.localdate
     )
 
+    # ==========================================
     # ACCOUNT CREATION
-    created_at = models.DateTimeField(auto_now_add=True)
+    # ==========================================
+
+    created_at = models.DateTimeField(
+        auto_now_add=True
+    )
 
     def __str__(self):
         return f"{self.user.email}'s Profile"

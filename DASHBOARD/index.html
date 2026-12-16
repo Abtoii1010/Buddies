@@ -15,15 +15,18 @@
 
         <nav>
           <a href="#" class="nav-link active">🏠 Home</a>
-          <a href="../CONVERSATIONS/index.html" class="nav-link" id="conv"
-            >💬 Conversations</a
-          >
-          <a href="#" class="nav-link">👤 My Companion</a>
+
+          <a href="../CONVERSATIONS/index.html" class="nav-link" id="conv">
+            💬 Conversations
+          </a>
+
+          <a href="#companionManagement" class="nav-link"> 👤 My Companion </a>
+
           <a href="#" class="nav-link">⚙️ Settings</a>
         </nav>
 
         <div class="sidebar-bottom">
-          <p>Free Plan</p>
+          <p id="sidebarPlan">FREE PLAN</p>
           <button id="upgradeBtn">Upgrade Plan</button>
         </div>
       </aside>
@@ -47,14 +50,15 @@
         <section class="welcome-section">
           <div>
             <h1>Welcome back, <span id="userName">there</span>!</h1>
-            <p>Your companion is ready whenever you need someone to talk to.</p>
+            <p>
+              Your companions are ready whenever you need someone to talk to.
+            </p>
           </div>
 
           <span class="plan-badge">FREE PLAN</span>
         </section>
 
         <!-- DAILY MESSAGE USAGE -->
-
         <div class="usage-container" id="usageContainer" style="display: none">
           <p id="messageUsage">Loading message usage...</p>
 
@@ -62,14 +66,15 @@
             <div class="usage-bar" id="usageBar"></div>
           </div>
         </div>
-        <!-- COMPANION SECTION -->
+
+        <!-- ACTIVE COMPANION -->
         <section class="companion-section">
           <div class="companion-image">
             <img id="companionImage" src="" alt="Your AI companion" />
           </div>
 
           <div class="companion-details">
-            <p class="section-label">YOUR COMPANION</p>
+            <p class="section-label">YOUR ACTIVE COMPANION</p>
 
             <h2 id="companionName">Your Companion</h2>
 
@@ -77,9 +82,72 @@
 
             <p id="personality">Your companion is ready to connect with you.</p>
 
-            <a href="../CHAT/index.html"
-              ><button id="startChatBtn">Start Chatting →</button></a
-            >
+            <div class="active-companion-actions">
+              <a href="../CHAT/index.html">
+                <button id="startChatBtn">Start Chatting →</button>
+              </a>
+
+              <button id="activeCustomizeBtn" class="secondary-btn">
+                Customize
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- COMPANION MANAGEMENT CENTRE -->
+        <section class="management-section" id="companionManagement">
+          <div class="management-heading">
+            <div>
+              <p class="section-label">YOUR PERSONAL SPACE</p>
+
+              <h2>My Companions</h2>
+
+              <p>Manage and switch between your AI companions.</p>
+            </div>
+
+            <button id="addCompanionBtn" class="primary-btn">
+              + Add Companion
+            </button>
+          </div>
+
+          <!-- COMPANION PLAN INFORMATION -->
+          <div class="companion-plan-info">
+            <div class="plan-info-item">
+              <span class="info-icon">👥</span>
+
+              <div>
+                <strong id="companionCount">0 / 1</strong>
+                <small>Companions selected</small>
+              </div>
+            </div>
+
+            <div class="plan-info-item">
+              <span class="info-icon">🔄</span>
+
+              <div>
+                <strong id="replacementCount">0 replacements</strong>
+                <small>Monthly replacements</small>
+              </div>
+            </div>
+          </div>
+
+          <!-- COMPANION CARDS -->
+          <div id="companionGrid" class="companion-grid">
+            <div class="companion-loading">Loading your companions...</div>
+          </div>
+
+          <!-- PLAN NOTICE -->
+          <div id="companionPlanNotice" class="companion-plan-notice">
+            <div>
+              <h3>Get more from Buddies</h3>
+
+              <p>
+                Upgrade your plan to enjoy more companions and additional
+                features.
+              </p>
+            </div>
+
+            <button id="companionUpgradeBtn">Explore Plans →</button>
           </div>
         </section>
 
@@ -93,6 +161,7 @@
 
             <div class="conversation-actions">
               <button id="newChatBtn">+ New Chat</button>
+
               <a href="../CONVERSATIONS/index.html">View all</a>
             </div>
           </div>
@@ -100,7 +169,9 @@
           <div id="recentChats" class="recent-chats">
             <div class="empty-chat">
               <span>💬</span>
+
               <h3>No conversations yet</h3>
+
               <p>
                 Your conversations will appear here when you start chatting.
               </p>
@@ -110,6 +181,128 @@
       </main>
     </div>
 
+    <!-- ======================================
+         ADD COMPANION MODAL
+    ======================================= -->
+
+    <div id="addCompanionModal" class="modal">
+      <div class="modal-content">
+        <button class="modal-close" data-close="addCompanionModal">
+          &times;
+        </button>
+
+        <p class="section-label">EXPAND YOUR EXPERIENCE</p>
+
+        <h2>Add a Companion</h2>
+
+        <p class="modal-description">
+          Choose a new companion to add to your personal space.
+        </p>
+
+        <label for="newCompanionSelect"> Available companions </label>
+
+        <select id="newCompanionSelect">
+          <option value="">Choose a companion</option>
+        </select>
+
+        <div class="modal-actions">
+          <button id="confirmAddCompanion" class="primary-btn">
+            Add Companion
+          </button>
+
+          <button class="secondary-btn" data-close="addCompanionModal">
+            Cancel
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ======================================
+         CUSTOMIZE COMPANION MODAL
+    ======================================= -->
+
+    <div id="customizeCompanionModal" class="modal">
+      <div class="modal-content customize-modal">
+        <button class="modal-close" data-close="customizeCompanionModal">
+          &times;
+        </button>
+
+        <p class="section-label">MAKE IT YOUR OWN</p>
+
+        <h2>Customize Companion</h2>
+
+        <p class="modal-description">
+          Personalize how your companion communicates with you.
+        </p>
+
+        <input type="hidden" id="customizeCompanionType" />
+
+        <label for="customCompanionName"> Companion Name </label>
+
+        <input
+          type="text"
+          id="customCompanionName"
+          maxlength="100"
+          placeholder="Enter a companion name"
+        />
+
+        <label for="customPersonality"> Personality </label>
+
+        <select id="customPersonality" multiple>
+          <option value="Friendly">Friendly</option>
+          <option value="Calm">Calm</option>
+          <option value="Funny">Funny</option>
+          <option value="Motivational">Motivational</option>
+          <option value="Thoughtful">Thoughtful</option>
+          <option value="Professional">Professional</option>
+        </select>
+
+        <small class="field-hint">
+          Hold Ctrl (Windows) or Command (Mac) to select multiple personalities.
+        </small>
+
+        <label for="customCommunication"> Communication Style </label>
+
+        <select id="customCommunication">
+          <option value="Casual and natural">Casual and natural</option>
+
+          <option value="Short and straightforward">
+            Short and straightforward
+          </option>
+
+          <option value="Detailed explanations">Detailed explanations</option>
+
+          <option value="Friendly and expressive">
+            Friendly and expressive
+          </option>
+
+          <option value="Calm and gentle">Calm and gentle</option>
+        </select>
+
+        <label for="customInstructions"> Additional Instructions </label>
+
+        <textarea
+          id="customInstructions"
+          maxlength="500"
+          rows="4"
+          placeholder="Tell your companion how you want it to behave..."
+        ></textarea>
+
+        <small class="field-hint"> Maximum 500 characters. </small>
+
+        <div class="modal-actions">
+          <button id="saveCompanionCustomization" class="primary-btn">
+            Save Changes
+          </button>
+
+          <button class="secondary-btn" data-close="customizeCompanionModal">
+            Cancel
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- JAVASCRIPT -->
     <script src="index.js"></script>
     <script src="conversation.js"></script>
   </body>

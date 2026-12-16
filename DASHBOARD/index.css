@@ -1,4 +1,7 @@
-/* GENERAL RESET */
+/* ==========================================
+   GENERAL RESET
+========================================== */
+
 * {
   margin: 0;
   padding: 0;
@@ -12,7 +15,10 @@ body {
 }
 
 button,
-a {
+a,
+input,
+select,
+textarea {
   font: inherit;
 }
 
@@ -21,13 +27,24 @@ button {
   border: none;
 }
 
-/* DASHBOARD LAYOUT */
+button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* ==========================================
+   DASHBOARD LAYOUT
+========================================== */
+
 .dashboard {
   display: flex;
   min-height: 100vh;
 }
 
-/* SIDEBAR */
+/* ==========================================
+   SIDEBAR
+========================================== */
+
 .sidebar {
   width: 250px;
   background: #ffffff;
@@ -36,6 +53,7 @@ button {
   flex-direction: column;
   justify-content: space-between;
   border-right: 1px solid #eeeef4;
+  flex-shrink: 0;
 }
 
 .logo {
@@ -94,14 +112,20 @@ button {
   background: #684bd0;
 }
 
-/* MAIN CONTENT */
+/* ==========================================
+   MAIN CONTENT
+========================================== */
+
 .main-content {
   flex: 1;
   padding: 30px 45px;
   min-width: 0;
 }
 
-/* TOP BAR */
+/* ==========================================
+   TOP BAR
+========================================== */
+
 .topbar {
   display: flex;
   justify-content: space-between;
@@ -133,7 +157,10 @@ button {
   font-size: 17px;
 }
 
-/* WELCOME SECTION */
+/* ==========================================
+   WELCOME SECTION
+========================================== */
+
 .welcome-section {
   display: flex;
   justify-content: space-between;
@@ -164,9 +191,59 @@ button {
   font-size: 11px;
   font-weight: bold;
   letter-spacing: 1px;
+  white-space: nowrap;
 }
 
-/* COMPANION SECTION */
+/* ==========================================
+   DAILY MESSAGE USAGE
+========================================== */
+
+.usage-container {
+  margin: 20px 0;
+  padding: 16px;
+  background: #ffffff;
+  border-radius: 12px;
+  max-width: 400px;
+}
+
+.usage-container p {
+  font-size: 14px;
+  margin-bottom: 10px;
+  color: #555;
+}
+
+.usage-track {
+  width: 100%;
+  height: 8px;
+  background: #eeeeee;
+  border-radius: 20px;
+  overflow: hidden;
+}
+
+.usage-bar {
+  width: 0%;
+  height: 100%;
+  background: #7454d6;
+  border-radius: 20px;
+  transition: width 0.3s ease;
+}
+
+/* ==========================================
+   GENERAL SECTION LABEL
+========================================== */
+
+.section-label {
+  color: #8065e8;
+  font-size: 11px;
+  font-weight: bold;
+  letter-spacing: 2px;
+  margin-bottom: 12px;
+}
+
+/* ==========================================
+   ACTIVE COMPANION
+========================================== */
+
 .companion-section {
   background: white;
   border-radius: 18px;
@@ -196,14 +273,7 @@ button {
 
 .companion-details {
   flex: 1;
-}
-
-.section-label {
-  color: #8065e8;
-  font-size: 11px;
-  font-weight: bold;
-  letter-spacing: 2px;
-  margin-bottom: 12px;
+  min-width: 0;
 }
 
 .companion-details h2 {
@@ -224,6 +294,17 @@ button {
   margin-bottom: 22px;
 }
 
+.active-companion-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+}
+
+.active-companion-actions a {
+  text-decoration: none;
+}
+
 #startChatBtn {
   background: #8065e8;
   color: white;
@@ -237,7 +318,279 @@ button {
   background: #684bd0;
 }
 
-/* RECENT CONVERSATIONS */
+/* ==========================================
+   BUTTONS
+========================================== */
+
+.primary-btn {
+  background: #8065e8;
+  color: white;
+  padding: 12px 19px;
+  border-radius: 9px;
+  font-weight: bold;
+  transition: 0.3s;
+}
+
+.primary-btn:hover {
+  background: #684bd0;
+}
+
+.secondary-btn {
+  background: #f0edff;
+  color: #7658df;
+  padding: 12px 19px;
+  border-radius: 9px;
+  font-weight: bold;
+  transition: 0.3s;
+}
+
+.secondary-btn:hover {
+  background: #e6e0ff;
+}
+
+/* ==========================================
+   COMPANION MANAGEMENT CENTRE
+========================================== */
+
+.management-section {
+  background: white;
+  border-radius: 18px;
+  padding: 28px;
+  margin-bottom: 35px;
+  box-shadow: 0 5px 25px rgba(30, 20, 70, 0.04);
+}
+
+.management-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+  margin-bottom: 25px;
+}
+
+.management-heading h2 {
+  font-size: 22px;
+  margin-bottom: 8px;
+}
+
+.management-heading p:not(.section-label) {
+  color: #9290a0;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+/* ==========================================
+   COMPANION PLAN INFORMATION
+========================================== */
+
+.companion-plan-info {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 15px;
+  margin-bottom: 25px;
+}
+
+.plan-info-item {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 17px;
+  background: #f8f6ff;
+  border: 1px solid #eeeaff;
+  border-radius: 12px;
+}
+
+.info-icon {
+  width: 42px;
+  height: 42px;
+  background: #eeeaff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 11px;
+  font-size: 20px;
+  flex-shrink: 0;
+}
+
+.plan-info-item strong {
+  display: block;
+  color: #292344;
+  font-size: 16px;
+  margin-bottom: 5px;
+}
+
+.plan-info-item small {
+  display: block;
+  color: #9290a0;
+  font-size: 12px;
+}
+
+/* ==========================================
+   COMPANION GRID
+========================================== */
+
+.companion-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.companion-card {
+  position: relative;
+  border: 1px solid #eeeef4;
+  border-radius: 15px;
+  padding: 16px;
+  transition: 0.3s;
+  background: white;
+  min-width: 0;
+}
+
+.companion-card:hover {
+  transform: translateY(-4px);
+  border-color: #d9d0ff;
+  box-shadow: 0 8px 22px rgba(70, 50, 130, 0.08);
+}
+
+.companion-card.active {
+  border: 2px solid #8065e8;
+  background: #fcfbff;
+}
+
+.card-active-badge {
+  display: inline-block;
+  background: #eeeaff;
+  color: #7658df;
+  font-size: 10px;
+  font-weight: bold;
+  padding: 6px 10px;
+  border-radius: 20px;
+  margin-bottom: 12px;
+}
+
+.card-companion-image {
+  width: 100%;
+  height: 145px;
+  background: #f5f2ff;
+  border-radius: 11px;
+  overflow: hidden;
+  margin-bottom: 14px;
+}
+
+.card-companion-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.companion-card h3 {
+  font-size: 16px;
+  margin-bottom: 5px;
+  overflow-wrap: anywhere;
+}
+
+.card-companion-type {
+  color: #8065e8;
+  font-size: 12px;
+  margin-bottom: 12px;
+}
+
+.card-personality {
+  color: #9290a0;
+  font-size: 12px;
+  line-height: 1.6;
+  min-height: 38px;
+  margin-bottom: 15px;
+}
+
+.card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.card-actions button {
+  flex: 1;
+  min-width: 75px;
+  padding: 9px 7px;
+  border-radius: 7px;
+  font-size: 11px;
+  font-weight: bold;
+}
+
+.switch-companion-btn {
+  background: #8065e8;
+  color: white;
+}
+
+.customize-companion-btn {
+  background: #f0edff;
+  color: #7658df;
+}
+
+.replace-companion-btn {
+  background: #fff5e9;
+  color: #b77a27;
+}
+
+.remove-companion-btn {
+  background: #fff0f0;
+  color: #d94343;
+}
+
+.companion-loading,
+.companion-empty {
+  grid-column: 1 / -1;
+  padding: 35px 15px;
+  text-align: center;
+  color: #9290a0;
+  font-size: 14px;
+}
+
+.companion-empty h3 {
+  color: #292344;
+  margin-bottom: 8px;
+}
+
+/* ==========================================
+   COMPANION PLAN NOTICE
+========================================== */
+
+.companion-plan-notice {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+  padding: 20px;
+  margin-top: 25px;
+  border-radius: 13px;
+  background: linear-gradient(120deg, #f1edff, #faf8ff);
+}
+
+.companion-plan-notice h3 {
+  font-size: 15px;
+  margin-bottom: 7px;
+}
+
+.companion-plan-notice p {
+  color: #9290a0;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+#companionUpgradeBtn {
+  background: #8065e8;
+  color: white;
+  padding: 11px 16px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: bold;
+  white-space: nowrap;
+}
+
+/* ==========================================
+   RECENT CONVERSATIONS
+========================================== */
+
 .recent-section {
   background: white;
   border-radius: 18px;
@@ -249,6 +602,7 @@ button {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 15px;
   margin-bottom: 25px;
 }
 
@@ -262,11 +616,25 @@ button {
   font-size: 13px;
 }
 
-#viewAllBtn {
+.conversation-actions {
+  display: flex;
+  align-items: center;
+}
+
+.conversation-actions a {
   color: #8065e8;
   text-decoration: none;
   font-size: 13px;
   font-weight: bold;
+}
+
+#newChatBtn {
+  background: #8064df;
+  color: white;
+  border: none;
+  padding: 10px 16px;
+  border-radius: 8px;
+  margin-right: 10px;
 }
 
 .empty-chat {
@@ -288,118 +656,6 @@ button {
   font-size: 13px;
   line-height: 1.6;
 }
-
-/* TABLET */
-@media (max-width: 900px) {
-  .sidebar {
-    width: 210px;
-  }
-
-  .main-content {
-    padding: 25px;
-  }
-
-  .companion-section {
-    gap: 20px;
-  }
-
-  .companion-image {
-    width: 170px;
-    height: 190px;
-  }
-}
-
-/* MOBILE */
-@media (max-width: 650px) {
-  .dashboard {
-    flex-direction: column;
-  }
-
-  .sidebar {
-    width: 100%;
-    padding: 18px;
-    border-right: none;
-    border-bottom: 1px solid #eeeef4;
-  }
-
-  .logo {
-    margin-bottom: 20px;
-  }
-
-  .sidebar nav {
-    flex-direction: row;
-    overflow-x: auto;
-    gap: 5px;
-  }
-
-  .nav-link {
-    white-space: nowrap;
-    font-size: 12px;
-    padding: 11px;
-  }
-
-  .sidebar-bottom {
-    display: block;
-    border-top: 1px solid #eeeef4;
-    padding-top: 15px;
-    margin-top: 15px;
-  }
-
-  .sidebar-bottom p {
-    margin-bottom: 10px;
-  }
-
-  #upgradeBtn {
-    width: 100%;
-    padding: 13px;
-    background: #8065e8;
-    color: white;
-    border-radius: 9px;
-    font-weight: bold;
-  }
-  .main-content {
-    padding: 22px 16px;
-  }
-
-  .topbar {
-    margin-bottom: 30px;
-  }
-
-  .welcome-section {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-
-  .welcome-section h1 {
-    font-size: 23px;
-  }
-
-  .companion-section {
-    flex-direction: column;
-    align-items: flex-start;
-    padding: 20px;
-  }
-
-  .companion-image {
-    width: 100%;
-    height: 230px;
-  }
-
-  .companion-details h2 {
-    font-size: 23px;
-  }
-
-  .recent-section {
-    padding: 20px;
-  }
-}
-
-#conv a {
-  text-decoration: none;
-  color: white;
-}
-
-/* CONVERSATION CARDS */
 
 .conversation-card {
   background: white;
@@ -435,80 +691,295 @@ button {
 .open-conversation-btn {
   background: #7655c9;
   color: white;
-  border: none;
   padding: 9px 15px;
   border-radius: 7px;
-  cursor: pointer;
-}
-
-.open-conversation-btn:hover {
-  background: #6242b5;
-}
-
-.empty-conversations {
-  padding: 25px;
-  text-align: center;
-  color: #777;
-}
-
-.empty-conversations span {
-  display: block;
-  margin-top: 8px;
-  font-size: 13px;
-}
-
-#newChatBtn {
-  background: #8064df;
-  color: white;
-  border: none;
-  padding: 10px 16px;
-  border-radius: 8px;
-  cursor: pointer;
-  margin-right: 10px;
 }
 
 .delete-conversation-btn {
   background: #fff0f0;
   color: #d94343;
-  border: none;
   padding: 9px 15px;
   border-radius: 7px;
-  cursor: pointer;
   margin-left: 8px;
 }
 
-.delete-conversation-btn:hover {
-  background: #ffe0e0;
+/* ==========================================
+   MODALS
+========================================== */
+
+.modal {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background: rgba(25, 20, 45, 0.55);
+  padding: 20px;
+  overflow-y: auto;
+  align-items: center;
+  justify-content: center;
 }
 
-/* DAILY MESSAGE USAGE */
-
-.usage-container {
-  margin: 20px 0;
-  padding: 16px;
-  background: #ffffff;
-  border-radius: 12px;
-  max-width: 400px;
+.modal.show {
+  display: flex;
 }
 
-.usage-container p {
-  font-size: 14px;
-  margin-bottom: 10px;
-  color: #555;
-}
-
-.usage-track {
+.modal-content {
   width: 100%;
-  height: 8px;
-  background: #eeeeee;
-  border-radius: 20px;
-  overflow: hidden;
+  max-width: 440px;
+  background: white;
+  padding: 30px;
+  border-radius: 18px;
+  position: relative;
+  box-shadow: 0 15px 50px rgba(0, 0, 0, 0.15);
+  margin: auto;
 }
 
-.usage-bar {
-  width: 0%;
-  height: 100%;
-  background: #7454d6;
-  border-radius: 20px;
-  transition: width 0.3s ease;
+.customize-modal {
+  max-width: 500px;
+}
+
+.modal-close {
+  position: absolute;
+  right: 17px;
+  top: 12px;
+  background: transparent;
+  font-size: 27px;
+  color: #888;
+}
+
+.modal-content h2 {
+  font-size: 23px;
+  margin-bottom: 9px;
+}
+
+.modal-description {
+  color: #9290a0;
+  font-size: 13px;
+  line-height: 1.6;
+  margin-bottom: 22px;
+}
+
+.modal-content label {
+  display: block;
+  font-size: 13px;
+  font-weight: bold;
+  margin: 17px 0 8px;
+  color: #444;
+}
+
+.modal-content input,
+.modal-content select,
+.modal-content textarea {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid #e4e1ed;
+  border-radius: 9px;
+  outline: none;
+  background: white;
+  color: #292344;
+}
+
+.modal-content input:focus,
+.modal-content select:focus,
+.modal-content textarea:focus {
+  border-color: #8065e8;
+  box-shadow: 0 0 0 3px rgba(128, 101, 232, 0.1);
+}
+
+.modal-content select[multiple] {
+  min-height: 130px;
+}
+
+.modal-content textarea {
+  resize: vertical;
+  min-height: 90px;
+}
+
+.field-hint {
+  display: block;
+  color: #999;
+  font-size: 11px;
+  margin-top: 7px;
+  line-height: 1.5;
+}
+
+.modal-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 24px;
+  flex-wrap: wrap;
+}
+
+.modal-actions button {
+  flex: 1;
+  min-width: 120px;
+}
+
+/* ==========================================
+   TABLET
+========================================== */
+
+@media (max-width: 1100px) {
+  .main-content {
+    padding: 25px;
+  }
+
+  .companion-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 900px) {
+  .sidebar {
+    width: 210px;
+  }
+
+  .companion-section {
+    gap: 20px;
+  }
+
+  .companion-image {
+    width: 170px;
+    height: 190px;
+  }
+}
+
+/* ==========================================
+   MOBILE
+========================================== */
+
+@media (max-width: 650px) {
+  .dashboard {
+    flex-direction: column;
+  }
+
+  .sidebar {
+    width: 100%;
+    padding: 18px;
+    border-right: none;
+    border-bottom: 1px solid #eeeef4;
+  }
+
+  .logo {
+    margin-bottom: 20px;
+  }
+
+  .sidebar nav {
+    flex-direction: row;
+    overflow-x: auto;
+    gap: 5px;
+  }
+
+  .nav-link {
+    white-space: nowrap;
+    font-size: 12px;
+    padding: 11px;
+  }
+
+  .sidebar-bottom {
+    border-top: 1px solid #eeeef4;
+    padding-top: 15px;
+    margin-top: 15px;
+  }
+
+  .main-content {
+    padding: 22px 16px;
+  }
+
+  .topbar {
+    margin-bottom: 30px;
+  }
+
+  .welcome-section {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .welcome-section h1 {
+    font-size: 23px;
+  }
+
+  .companion-section {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 20px;
+  }
+
+  .companion-image {
+    width: 100%;
+    height: 230px;
+  }
+
+  .companion-details h2 {
+    font-size: 23px;
+  }
+
+  .management-section,
+  .recent-section {
+    padding: 20px;
+  }
+
+  .management-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .companion-plan-info {
+    grid-template-columns: 1fr;
+  }
+
+  .companion-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .companion-plan-notice {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .section-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .conversation-actions {
+    width: 100%;
+  }
+
+  .active-companion-actions {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .active-companion-actions a,
+  .active-companion-actions button {
+    width: 100%;
+  }
+
+  .modal-content {
+    padding: 25px 20px;
+  }
+}
+
+/* ==========================================
+   SMALL MOBILE
+========================================== */
+
+@media (max-width: 380px) {
+  .welcome-section h1 {
+    font-size: 21px;
+  }
+
+  .card-actions {
+    flex-direction: column;
+  }
+
+  .card-actions button {
+    width: 100%;
+  }
+
+  .conversation-actions {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
 }

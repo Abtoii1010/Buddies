@@ -50,7 +50,7 @@ class SubscriptionPlanTests(TestCase):
         limits = PLAN_LIMITS["premium"]
 
         self.assertEqual(limits["messages"], 250)
-        self.assertIsNone(limits["companions"])
+        self.assertEqual(limits["companions"], 10)
         self.assertEqual(limits["voice_minutes"], 60)
 
 

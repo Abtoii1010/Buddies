@@ -21,32 +21,91 @@ def get_anthropic_client():
     )
 
 
-def build_companion_instructions(profile):
-    name = profile.companion_name or "Buddy"
+# ==========================================
+# ACTIVE COMPANION SETTINGS
+# ==========================================
 
-    personalities = profile.companion_personality or []
-    if isinstance(personalities, str):
-        personalities = [personalities]
+def get_active_companion_settings(profile):
 
-    personality = ", ".join(personalities) or "Friendly"
+    active = profile.active_companion
+
+    settings_data = profile.companion_settings or {}
+
+    if active and active in settings_data:
+        companion = settings_data[active]
+
+        if isinstance(companion, dict):
+            return {
+                "name": companion.get("name") or active,
+                "personality": companion.get(
+                    "personality",
+                    ["Friendly"]
+                ),
+                "communicationStyle": companion.get(
+                    "communicationStyle",
+                    "Casual and natural"
+                ),
+                "customInstructions": companion.get(
+                    "customInstructions",
+                    ""
+                ),
+            }
+
+    # Backward compatibility for existing accounts
 
     companions = profile.selected_companions or []
+
     if isinstance(companions, str):
         companions = [companions]
 
-    companion_type = ", ".join(companions) or "AI Assistant"
-
-    communication = (
-        profile.communication_style or "Casual and natural"
+    companion_type = active or (
+        companions[0] if companions else "AI Assistant"
     )
 
-    custom = profile.custom_instructions or ""
+    return {
+        "name": profile.companion_name or companion_type,
+        "personality": profile.companion_personality or ["Friendly"],
+        "communicationStyle": (
+            profile.communication_style or "Casual and natural"
+        ),
+        "customInstructions": profile.custom_instructions or "",
+    }
+
+
+# ==========================================
+# COMPANION INSTRUCTIONS
+# ==========================================
+
+def build_companion_instructions(profile):
+
+    companion = get_active_companion_settings(profile)
+
+    name = companion["name"]
+
+    personalities = companion["personality"]
+
+    if isinstance(personalities, str):
+        personalities = [personalities]
+
+    personality = ", ".join(
+        str(item) for item in personalities
+    ) or "Friendly"
+
+    active_type = (
+        profile.active_companion or "AI Assistant"
+    )
+
+    communication = companion["communicationStyle"]
+
+    custom = companion["customInstructions"]
 
     return f"""
 You are {name}, a personalised AI companion.
 
-Companion type: {companion_type}
+Companion type: {active_type}
+
 Personality: {personality}
+
 Communication style: {communication}
 
 Additional user preferences:
@@ -54,16 +113,25 @@ Additional user preferences:
 
 Guidelines:
 - Communicate naturally and respectfully.
+- Maintain the personality and identity of your assigned companion.
 - Remember relevant conversation context.
 - Be supportive without pretending to be human.
 - Never claim to replace real relationships or professional help.
 - Respect the user's privacy.
 - Give useful, clear and honest answers.
 - Adapt your responses to the user's communication style.
+- Avoid repetitive or unnecessarily generic responses.
+- Ask thoughtful follow-up questions when appropriate.
+- Do not claim to have experiences, feelings or a physical life.
 """
 
 
+# ==========================================
+# MEMORY CONTEXT
+# ==========================================
+
 def build_memory_context(user, latest_message):
+
     memories = get_relevant_memories(
         user,
         query=latest_message,
@@ -85,7 +153,12 @@ def build_memory_context(user, latest_message):
     )
 
 
+# ==========================================
+# CONVERSATION HISTORY
+# ==========================================
+
 def get_ai_history(conversation, limit=8):
+
     messages = Message.objects.filter(
         conversation=conversation
     ).order_by("-created_at")[:limit]
@@ -93,6 +166,7 @@ def get_ai_history(conversation, limit=8):
     history = []
 
     for message in reversed(messages):
+
         if message.role not in ("user", "assistant"):
             continue
 
@@ -107,17 +181,26 @@ def get_ai_history(conversation, limit=8):
     return history
 
 
+# ==========================================
+# GENERATE AI RESPONSE
+# ==========================================
+
 def generate_ai_response(profile, conversation):
+
     client = get_anthropic_client()
 
     history = get_ai_history(conversation)
 
     if not history:
-        raise ValueError("No conversation messages found.")
+        raise ValueError(
+            "No conversation messages found."
+        )
 
     latest_message = history[-1]["content"]
 
-    system_prompt = build_companion_instructions(profile)
+    system_prompt = build_companion_instructions(
+        profile
+    )
 
     memory_context = build_memory_context(
         profile.user,

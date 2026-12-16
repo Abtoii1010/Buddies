@@ -1,19 +1,13 @@
-// ```javascript
 // ==========================================
 // BUDDIES DASHBOARD
+// COMPANION MANAGEMENT CENTRE
 // ==========================================
 
 const API_URL = "https://buddies-6c8q.onrender.com/api/accounts/";
 
-// ==========================================
-// HTML ELEMENTS
-// ==========================================
-
-const userName = document.getElementById("userName");
-const companionNameElement = document.getElementById("companionName");
-const companionTypeElement = document.getElementById("companionType");
-const personalityElement = document.getElementById("personality");
-const characterImage = document.getElementById("companionImage");
+let currentUser = null;
+let companionModalMode = "add";
+let companionBeingReplaced = null;
 
 // ==========================================
 // COMPANION IMAGES
@@ -31,6 +25,146 @@ const companionImages = {
   "AI Assistant": "ai-robot.png",
   "Custom AI": "custom-ai.png",
 };
+
+const IMAGE_PATH = "../SIGN  UP 3/Img/";
+
+// ==========================================
+// HTML ELEMENTS
+// ==========================================
+
+const userName = document.getElementById("userName");
+
+const companionNameElement = document.getElementById("companionName");
+const companionTypeElement = document.getElementById("companionType");
+const personalityElement = document.getElementById("personality");
+const characterImage = document.getElementById("companionImage");
+
+const companionGrid = document.getElementById("companionGrid");
+
+const companionCount = document.getElementById("companionCount");
+const replacementCount = document.getElementById("replacementCount");
+
+const companionPlanNotice = document.getElementById("companionPlanNotice");
+
+const addCompanionBtn = document.getElementById("addCompanionBtn");
+
+const addCompanionModal = document.getElementById("addCompanionModal");
+
+const newCompanionSelect = document.getElementById("newCompanionSelect");
+
+const confirmAddCompanion = document.getElementById("confirmAddCompanion");
+
+const customizeCompanionModal = document.getElementById(
+  "customizeCompanionModal",
+);
+
+const customizeCompanionType = document.getElementById(
+  "customizeCompanionType",
+);
+
+const customCompanionName = document.getElementById("customCompanionName");
+
+const customPersonality = document.getElementById("customPersonality");
+
+const customCommunication = document.getElementById("customCommunication");
+
+const customInstructions = document.getElementById("customInstructions");
+
+const saveCompanionCustomization = document.getElementById(
+  "saveCompanionCustomization",
+);
+
+// ==========================================
+// SAFE HTML
+// ==========================================
+
+function escapeHTML(value) {
+  return String(value ?? "").replace(/[&<>"']/g, (character) => {
+    const entities = {
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      '"': "&quot;",
+      "'": "&#039;",
+    };
+
+    return entities[character];
+  });
+}
+
+// ==========================================
+// CSRF COOKIE
+// ==========================================
+
+function getCookie(name) {
+  const cookies = document.cookie.split(";");
+
+  for (const cookie of cookies) {
+    const trimmed = cookie.trim();
+
+    if (trimmed.startsWith(name + "=")) {
+      return decodeURIComponent(trimmed.substring(name.length + 1));
+    }
+  }
+
+  return null;
+}
+
+async function ensureCSRFToken() {
+  let token = getCookie("csrftoken");
+
+  if (token) {
+    return token;
+  }
+
+  await fetch(`${API_URL}csrf/`, {
+    method: "GET",
+    credentials: "include",
+  });
+
+  token = getCookie("csrftoken");
+
+  if (!token) {
+    throw new Error("Could not obtain security token. Please refresh.");
+  }
+
+  return token;
+}
+
+// ==========================================
+// API REQUESTS
+// ==========================================
+
+async function apiPost(endpoint, payload) {
+  const csrfToken = await ensureCSRFToken();
+
+  const response = await fetch(`${API_URL}${endpoint}`, {
+    method: "POST",
+
+    credentials: "include",
+
+    headers: {
+      "Content-Type": "application/json",
+      "X-CSRFToken": csrfToken,
+    },
+
+    body: JSON.stringify(payload),
+  });
+
+  let result;
+
+  try {
+    result = await response.json();
+  } catch {
+    throw new Error("The server returned an invalid response.");
+  }
+
+  if (!response.ok || !result.success) {
+    throw new Error(result.message || "The request could not be completed.");
+  }
+
+  return result;
+}
 
 // ==========================================
 // PLAN DISPLAY
@@ -51,15 +185,19 @@ function updatePlanUI(user) {
     badge.textContent = planName;
   });
 
-  const sidebarPlan = document.querySelector(".sidebar-bottom p");
+  const sidebarPlan =
+    document.getElementById("sidebarPlan") ||
+    document.querySelector(".sidebar-bottom p");
 
   if (sidebarPlan) {
     sidebarPlan.textContent = planName;
   }
+
+  sessionStorage.setItem("buddiesPlan", plan);
 }
 
 // ==========================================
-// UPDATE DAILY MESSAGE USAGE
+// DAILY MESSAGE USAGE
 // ==========================================
 
 function updateMessageUsage(user) {
@@ -74,21 +212,14 @@ function updateMessageUsage(user) {
     return;
   }
 
-  // Require actual backend usage data.
   const hasUsageData =
     Object.prototype.hasOwnProperty.call(user, "messagesUsed") &&
     Object.prototype.hasOwnProperty.call(user, "dailyMessageLimit") &&
     Object.prototype.hasOwnProperty.call(user, "messagesRemaining");
 
   if (!hasUsageData) {
-    usageContainer.style.display = "block";
-
     usageText.textContent = "Unable to load message allowance.";
-
     usageBar.style.width = "0%";
-
-    console.error("Django did not return message usage information.", user);
-
     return;
   }
 
@@ -102,14 +233,12 @@ function updateMessageUsage(user) {
     !Number.isFinite(messagesUsed) ||
     !Number.isFinite(dailyLimit) ||
     !Number.isFinite(messagesRemaining) ||
-    dailyLimit < 0 ||
     messagesUsed < 0 ||
+    dailyLimit < 0 ||
     messagesRemaining < 0
   ) {
     usageText.textContent = "Invalid message allowance.";
-
-    console.error("Invalid usage values:", user);
-
+    usageBar.style.width = "0%";
     return;
   }
 
@@ -122,166 +251,751 @@ function updateMessageUsage(user) {
 
   usageContainer.style.display = "block";
 
-  // Display information only.
-  // Django remains the source of truth.
-
-  sessionStorage.setItem("buddiesPlan", user.plan || "free");
-
   sessionStorage.setItem("messagesRemaining", String(messagesRemaining));
 
   sessionStorage.setItem("dailyMessageLimit", String(dailyLimit));
-
-  console.log("DAILY MESSAGE USAGE:", {
-    plan: user.plan,
-    messagesUsed,
-    dailyLimit,
-    messagesRemaining,
-  });
 }
 
 // ==========================================
-// LOAD DASHBOARD
+// COMPANION SETTINGS
 // ==========================================
 
-async function loadDashboard() {
-  try {
-    const response = await fetch(`${API_URL}me/`, {
-      method: "GET",
-      credentials: "include",
-    });
+function getCompanionSettings(user, companion) {
+  const settings = user.companionSettings || {};
 
-    if (response.status === 401) {
-      alert("Your login session has expired. Please log in again.");
-
-      return;
+  return (
+    settings[companion] || {
+      name: companion,
+      personality: [],
+      communicationStyle: "",
+      customInstructions: "",
     }
+  );
+}
 
-    if (!response.ok) {
-      throw new Error("Could not retrieve your account.");
-    }
+function getCompanionDisplayName(user, companion) {
+  const settings = getCompanionSettings(user, companion);
 
-    const result = await response.json();
+  return settings.name || companion;
+}
 
-    if (!result.success || !result.user) {
-      throw new Error("Unable to identify your account.");
-    }
+function getPersonalityText(user, companion) {
+  const settings = getCompanionSettings(user, companion);
 
-    const user = result.user;
+  const personality = Array.isArray(settings.personality)
+    ? settings.personality
+    : [];
 
-    // ======================================
-    // DISPLAY USER INFORMATION
-    // ======================================
+  return personality.length
+    ? personality.join(", ")
+    : "Personality not customized yet.";
+}
 
-    const fullName = `${user.firstName || ""} ${user.lastName || ""}`.trim();
+// ==========================================
+// SESSION STORAGE
+// ==========================================
 
-    if (userName) {
-      userName.textContent = fullName || "there";
-    }
+function saveCompanionSession(user) {
+  const selected = user.selectedCompanions || [];
 
-    // ======================================
-    // DISPLAY PLAN
-    // ======================================
+  const active = user.activeCompanion || selected[0] || "";
 
-    updatePlanUI(user);
+  const settings = getCompanionSettings(user, active);
 
-    // ======================================
-    // DISPLAY MESSAGE USAGE
-    // ======================================
+  sessionStorage.setItem("selectedCompanions", JSON.stringify(selected));
 
-    updateMessageUsage(user);
+  sessionStorage.setItem("activeCompanion", active);
 
-    // ======================================
-    // COMPANION INFORMATION
-    // ======================================
+  sessionStorage.setItem("companionCustomName", settings.name || active);
 
-    const companionType = user.selectedCompanions?.[0] || "Your Companion";
+  sessionStorage.setItem(
+    "companionPersonality",
+    JSON.stringify(settings.personality || []),
+  );
 
-    const companionName = user.companionName || "Your Companion";
+  sessionStorage.setItem(
+    "communicationStyle",
+    settings.communicationStyle || "",
+  );
 
-    const personality = user.companionPersonality || [];
+  sessionStorage.setItem(
+    "customInstructions",
+    settings.customInstructions || "",
+  );
 
-    const communicationStyle = user.communicationStyle || "";
+  sessionStorage.setItem("email", user.email || "");
+}
 
-    const customInstructions = user.customInstructions || "";
+// ==========================================
+// ACTIVE COMPANION DISPLAY
+// ==========================================
 
-    // ======================================
-    // DISPLAY COMPANION DETAILS
-    // ======================================
+function renderActiveCompanion(user) {
+  const selected = user.selectedCompanions || [];
 
+  const active = user.activeCompanion || selected[0] || null;
+
+  if (!active) {
     if (companionNameElement) {
-      companionNameElement.textContent = companionName;
+      companionNameElement.textContent = "No companion selected";
     }
 
     if (companionTypeElement) {
-      companionTypeElement.textContent = companionType;
+      companionTypeElement.textContent = "";
     }
 
     if (personalityElement) {
-      personalityElement.textContent =
-        personality.length > 0
-          ? "Personality: " + personality.join(", ")
-          : "Your companion is ready to connect with you.";
+      personalityElement.textContent = "Choose a companion to get started.";
     }
-
-    // ======================================
-    // DISPLAY COMPANION IMAGE
-    // ======================================
 
     if (characterImage) {
-      if (companionImages[companionType]) {
-        characterImage.src =
-          "../SIGN  UP 3/Img/" + companionImages[companionType];
-
-        characterImage.style.display = "block";
-
-        characterImage.onerror = function () {
-          console.error("Companion image could not be loaded.");
-
-          characterImage.style.display = "none";
-        };
-      } else {
-        characterImage.style.display = "none";
-      }
+      characterImage.style.display = "none";
     }
 
-    // ======================================
-    // SAVE COMPANION DATA
-    // ======================================
+    return;
+  }
 
-    sessionStorage.setItem(
-      "selectedCompanions",
-      JSON.stringify(user.selectedCompanions || []),
-    );
+  const settings = getCompanionSettings(user, active);
 
-    sessionStorage.setItem("companionCustomName", companionName);
+  const name = settings.name || active;
 
-    sessionStorage.setItem("companionPersonality", JSON.stringify(personality));
+  if (companionNameElement) {
+    companionNameElement.textContent = name;
+  }
 
-    sessionStorage.setItem("communicationStyle", communicationStyle);
+  if (companionTypeElement) {
+    companionTypeElement.textContent = active;
+  }
 
-    sessionStorage.setItem("customInstructions", customInstructions);
+  if (personalityElement) {
+    const personality = Array.isArray(settings.personality)
+      ? settings.personality
+      : [];
 
-    sessionStorage.setItem("email", user.email || "");
+    personalityElement.textContent = personality.length
+      ? "Personality: " + personality.join(", ")
+      : "Your companion is ready to connect with you.";
+  }
 
-    console.log("Dashboard loaded successfully!");
+  if (characterImage) {
+    const image = companionImages[active];
 
-    console.log("User:", user);
-  } catch (error) {
-    console.error("Dashboard error:", error);
+    if (image) {
+      characterImage.src = IMAGE_PATH + image;
+      characterImage.style.display = "block";
 
-    alert(
-      "Could not load your dashboard. Please check your connection and try again.",
-    );
+      characterImage.onerror = function () {
+        this.style.display = "none";
+      };
+    } else {
+      characterImage.style.display = "none";
+    }
   }
 }
 
 // ==========================================
-// UPGRADE PLAN
+// COMPANION PLAN INFORMATION
 // ==========================================
 
-document.getElementById("upgradeBtn")?.addEventListener("click", () => {
-  window.location.href = "../UPGRADE/index.html";
+function renderCompanionPlanInfo(user) {
+  const selected = user.selectedCompanions || [];
+
+  const plan = user.plan || "free";
+
+  const limit = Number(user.companionLimit ?? 1);
+
+  if (companionCount) {
+    companionCount.textContent = `${selected.length} / ${limit}`;
+  }
+
+  if (replacementCount) {
+    if (user.unlimitedReplacements) {
+      replacementCount.textContent = "Unlimited";
+    } else if (Number(user.replacementLimit || 0) === 0) {
+      replacementCount.textContent = "Not included";
+    } else {
+      replacementCount.textContent = `${user.replacementsRemaining} of ${user.replacementLimit} left`;
+    }
+  }
+
+  if (companionPlanNotice) {
+    companionPlanNotice.style.display = plan === "premium" ? "none" : "flex";
+
+    const noticeTitle = companionPlanNotice.querySelector("h3");
+
+    const noticeText = companionPlanNotice.querySelector("p");
+
+    if (plan === "free") {
+      if (noticeTitle) {
+        noticeTitle.textContent = "Unlock more companions";
+      }
+
+      if (noticeText) {
+        noticeText.textContent =
+          "Upgrade to Standard to select up to 3 companions and switch between them.";
+      }
+    }
+
+    if (plan === "standard") {
+      if (noticeTitle) {
+        noticeTitle.textContent = "Get the full companion experience";
+      }
+
+      if (noticeText) {
+        noticeText.textContent =
+          "Upgrade to Premium for up to 10 companions and unlimited replacements.";
+      }
+    }
+  }
+
+  if (addCompanionBtn) {
+    addCompanionBtn.disabled = selected.length >= limit;
+  }
+}
+
+// ==========================================
+// COMPANION CARD RENDERING
+// ==========================================
+
+function renderCompanions(user) {
+  if (!companionGrid) return;
+
+  const selected = user.selectedCompanions || [];
+
+  const active = user.activeCompanion || selected[0] || "";
+
+  const plan = user.plan || "free";
+
+  const canSwitch = plan !== "free";
+
+  const canReplace =
+    user.unlimitedReplacements || Number(user.replacementsRemaining || 0) > 0;
+
+  const canRemove = canReplace && plan !== "free";
+
+  if (selected.length === 0) {
+    companionGrid.innerHTML = `
+      <div class="companion-empty">
+        <h3>No companions selected</h3>
+        <p>Choose a companion to get started.</p>
+      </div>
+    `;
+
+    return;
+  }
+
+  companionGrid.innerHTML = selected
+    .map((companion) => {
+      const settings = getCompanionSettings(user, companion);
+
+      const name = settings.name || companion;
+
+      const image = companionImages[companion];
+
+      const isActive = companion === active;
+
+      const personality = Array.isArray(settings.personality)
+        ? settings.personality.join(", ")
+        : "";
+
+      return `
+      <div class="companion-card ${isActive ? "active" : ""}">
+
+        ${
+          isActive
+            ? `<span class="card-active-badge">ACTIVE COMPANION</span>`
+            : ""
+        }
+
+        <div class="card-companion-image">
+          ${
+            image
+              ? `<img src="${IMAGE_PATH}${image}" alt="${escapeHTML(companion)}" onerror="this.style.display='none'">`
+              : ""
+          }
+        </div>
+
+        <h3>${escapeHTML(name)}</h3>
+
+        <p class="card-companion-type">
+          ${escapeHTML(companion)}
+        </p>
+
+        <p class="card-personality">
+          ${
+            personality
+              ? escapeHTML(personality)
+              : "Personality not customized yet."
+          }
+        </p>
+
+        <div class="card-actions">
+
+          ${
+            !isActive && canSwitch
+              ? `
+                <button
+                  class="switch-companion-btn"
+                  data-action="switch"
+                  data-companion="${escapeHTML(companion)}">
+                  Switch
+                </button>
+              `
+              : ""
+          }
+
+          <button
+            class="customize-companion-btn"
+            data-action="customize"
+            data-companion="${escapeHTML(companion)}">
+            Customize
+          </button>
+
+          ${
+            canReplace
+              ? `
+                <button
+                  class="replace-companion-btn"
+                  data-action="replace"
+                  data-companion="${escapeHTML(companion)}">
+                  Replace
+                </button>
+              `
+              : ""
+          }
+
+          ${
+            canRemove
+              ? `
+                <button
+                  class="remove-companion-btn"
+                  data-action="remove"
+                  data-companion="${escapeHTML(companion)}">
+                  Remove
+                </button>
+              `
+              : ""
+          }
+
+        </div>
+      </div>
+    `;
+    })
+    .join("");
+}
+
+// ==========================================
+// REFRESH COMPANION INFORMATION
+// ==========================================
+
+function updateCompanionInterface(user) {
+  renderActiveCompanion(user);
+
+  renderCompanions(user);
+
+  renderCompanionPlanInfo(user);
+
+  saveCompanionSession(user);
+}
+
+// ==========================================
+// MODAL HELPERS
+// ==========================================
+
+function openModal(modal) {
+  if (modal) {
+    modal.classList.add("show");
+  }
+}
+
+function closeModal(modal) {
+  if (modal) {
+    modal.classList.remove("show");
+  }
+}
+
+function closeAllModals() {
+  closeModal(addCompanionModal);
+
+  closeModal(customizeCompanionModal);
+}
+
+// ==========================================
+// ADD COMPANION MODAL
+// ==========================================
+
+function openAddCompanionModal() {
+  if (!currentUser || !newCompanionSelect) return;
+
+  companionModalMode = "add";
+
+  companionBeingReplaced = null;
+
+  const selected = currentUser.selectedCompanions || [];
+
+  const available = currentUser.availableCompanions || [];
+
+  const unselected = available.filter(
+    (companion) => !selected.includes(companion),
+  );
+
+  newCompanionSelect.innerHTML = unselected
+    .map(
+      (companion) => `
+    <option value="${escapeHTML(companion)}">
+      ${escapeHTML(companion)}
+    </option>
+  `,
+    )
+    .join("");
+
+  const heading = addCompanionModal.querySelector("h2");
+
+  const description = addCompanionModal.querySelector(".modal-description");
+
+  if (heading) {
+    heading.textContent = "Add a Companion";
+  }
+
+  if (description) {
+    description.textContent =
+      "Choose another companion to add to your account.";
+  }
+
+  if (confirmAddCompanion) {
+    confirmAddCompanion.textContent = "Add Companion";
+  }
+
+  if (unselected.length === 0) {
+    alert("You have already selected all available companions.");
+    return;
+  }
+
+  openModal(addCompanionModal);
+}
+
+// ==========================================
+// REPLACE COMPANION MODAL
+// ==========================================
+
+function openReplaceCompanionModal(oldCompanion) {
+  if (!currentUser || !newCompanionSelect) return;
+
+  const selected = currentUser.selectedCompanions || [];
+
+  const available = currentUser.availableCompanions || [];
+
+  const unselected = available.filter(
+    (companion) => !selected.includes(companion),
+  );
+
+  if (unselected.length === 0) {
+    alert("There are no other companions available to replace with.");
+    return;
+  }
+
+  companionModalMode = "replace";
+
+  companionBeingReplaced = oldCompanion;
+
+  newCompanionSelect.innerHTML = unselected
+    .map(
+      (companion) => `
+    <option value="${escapeHTML(companion)}">
+      ${escapeHTML(companion)}
+    </option>
+  `,
+    )
+    .join("");
+
+  const heading = addCompanionModal.querySelector("h2");
+
+  const description = addCompanionModal.querySelector(".modal-description");
+
+  if (heading) {
+    heading.textContent = "Replace Companion";
+  }
+
+  if (description) {
+    description.textContent = `Choose a new companion to replace ${oldCompanion}.`;
+  }
+
+  if (confirmAddCompanion) {
+    confirmAddCompanion.textContent = "Replace Companion";
+  }
+
+  openModal(addCompanionModal);
+}
+
+// ==========================================
+// CONFIRM ADD OR REPLACE
+// ==========================================
+
+confirmAddCompanion?.addEventListener("click", async () => {
+  const newCompanion = newCompanionSelect?.value;
+
+  if (!newCompanion) {
+    alert("Please select a companion.");
+    return;
+  }
+
+  confirmAddCompanion.disabled = true;
+
+  try {
+    let result;
+
+    if (companionModalMode === "replace") {
+      result = await apiPost("companions/replace/", {
+        oldCompanion: companionBeingReplaced,
+        newCompanion: newCompanion,
+      });
+    } else {
+      result = await apiPost("companions/add/", {
+        companion: newCompanion,
+      });
+    }
+
+    closeModal(addCompanionModal);
+
+    alert(result.message || "Companion updated successfully.");
+
+    await loadDashboard();
+  } catch (error) {
+    console.error("COMPANION ACTION ERROR:", error);
+
+    alert(error.message);
+  } finally {
+    confirmAddCompanion.disabled = false;
+  }
 });
+
+// ==========================================
+// CUSTOMIZE COMPANION
+// ==========================================
+
+function openCustomizeModal(companion) {
+  if (!currentUser) return;
+
+  const settings = getCompanionSettings(currentUser, companion);
+
+  if (customizeCompanionType) {
+    customizeCompanionType.value = companion;
+  }
+
+  if (customCompanionName) {
+    customCompanionName.value = settings.name || companion;
+  }
+
+  if (customPersonality) {
+    const selected = Array.isArray(settings.personality)
+      ? settings.personality
+      : [];
+
+    Array.from(customPersonality.options).forEach((option) => {
+      option.selected = selected.includes(option.value);
+    });
+  }
+
+  if (customCommunication) {
+    customCommunication.value = settings.communicationStyle || "";
+  }
+
+  if (customInstructions) {
+    customInstructions.value = settings.customInstructions || "";
+  }
+
+  openModal(customizeCompanionModal);
+}
+
+// ==========================================
+// SAVE COMPANION CUSTOMIZATION
+// ==========================================
+
+saveCompanionCustomization?.addEventListener("click", async () => {
+  const companion = customizeCompanionType?.value;
+
+  if (!companion) {
+    alert("Could not identify this companion.");
+    return;
+  }
+
+  const personality = customPersonality
+    ? Array.from(customPersonality.selectedOptions).map(
+        (option) => option.value,
+      )
+    : [];
+
+  const payload = {
+    companion: companion,
+
+    name: customCompanionName?.value.trim() || companion,
+
+    personality: personality,
+
+    communicationStyle: customCommunication?.value || "",
+
+    customInstructions: customInstructions?.value.trim() || "",
+  };
+
+  saveCompanionCustomization.disabled = true;
+
+  try {
+    const result = await apiPost("companions/settings/", payload);
+
+    closeModal(customizeCompanionModal);
+
+    alert(result.message || "Companion customization saved.");
+
+    await loadDashboard();
+  } catch (error) {
+    console.error("CUSTOMIZATION ERROR:", error);
+
+    alert(error.message);
+  } finally {
+    saveCompanionCustomization.disabled = false;
+  }
+});
+
+// ==========================================
+// COMPANION CARD ACTIONS
+// ==========================================
+
+companionGrid?.addEventListener("click", async (event) => {
+  const button = event.target.closest("button[data-action]");
+
+  if (!button || !currentUser) return;
+
+  const action = button.dataset.action;
+
+  const companion = button.dataset.companion;
+
+  if (!companion) return;
+
+  if (action === "customize") {
+    openCustomizeModal(companion);
+    return;
+  }
+
+  if (action === "replace") {
+    openReplaceCompanionModal(companion);
+    return;
+  }
+
+  if (action === "switch") {
+    button.disabled = true;
+
+    try {
+      const result = await apiPost("companions/switch/", {
+        companion: companion,
+      });
+
+      alert(result.message || "Active companion changed.");
+
+      await loadDashboard();
+    } catch (error) {
+      alert(error.message);
+    } finally {
+      button.disabled = false;
+    }
+
+    return;
+  }
+
+  if (action === "remove") {
+    const confirmed = confirm(
+      `Are you sure you want to remove ${companion}?\n\nThis action may use one of your monthly replacements.`,
+    );
+
+    if (!confirmed) return;
+
+    button.disabled = true;
+
+    try {
+      const result = await apiPost("companions/remove/", {
+        companion: companion,
+      });
+
+      alert(result.message || "Companion removed.");
+
+      await loadDashboard();
+    } catch (error) {
+      alert(error.message);
+    } finally {
+      button.disabled = false;
+    }
+  }
+});
+
+// ==========================================
+// ADD COMPANION BUTTON
+// ==========================================
+
+addCompanionBtn?.addEventListener("click", () => {
+  if (!currentUser) return;
+
+  const selected = currentUser.selectedCompanions || [];
+
+  const limit = Number(currentUser.companionLimit || 1);
+
+  if (selected.length >= limit) {
+    alert(
+      "You have reached your companion limit. Upgrade your plan to add more.",
+    );
+
+    return;
+  }
+
+  openAddCompanionModal();
+});
+
+// ==========================================
+// ACTIVE COMPANION CUSTOMIZATION
+// ==========================================
+
+document.getElementById("activeCustomizeBtn")?.addEventListener("click", () => {
+  const active =
+    currentUser?.activeCompanion || currentUser?.selectedCompanions?.[0];
+
+  if (active) {
+    openCustomizeModal(active);
+  }
+});
+
+// ==========================================
+// CLOSE MODALS
+// ==========================================
+
+document.querySelectorAll("[data-close]").forEach((button) => {
+  button.addEventListener("click", () => {
+    const modalId = button.dataset.close;
+
+    closeModal(document.getElementById(modalId));
+  });
+});
+
+[addCompanionModal, customizeCompanionModal].forEach((modal) => {
+  modal?.addEventListener("click", (event) => {
+    if (event.target === modal) {
+      closeModal(modal);
+    }
+  });
+});
+
+// ==========================================
+// UPGRADE BUTTONS
+// ==========================================
+
+function goToUpgradePage() {
+  window.location.href = "../UPGRADE/index.html";
+}
+
+document
+  .getElementById("upgradeBtn")
+  ?.addEventListener("click", goToUpgradePage);
+
+document
+  .getElementById("companionUpgradeBtn")
+  ?.addEventListener("click", goToUpgradePage);
 
 // ==========================================
 // NOTIFICATIONS
@@ -300,8 +1014,69 @@ document.getElementById("newChatBtn")?.addEventListener("click", () => {
 });
 
 // ==========================================
+// LOAD DASHBOARD
+// ==========================================
+
+async function loadDashboard() {
+  try {
+    const response = await fetch(`${API_URL}me/`, {
+      method: "GET",
+      credentials: "include",
+    });
+
+    if (response.status === 401) {
+      alert("Your login session has expired. Please log in again.");
+      return;
+    }
+
+    if (!response.ok) {
+      throw new Error("Could not retrieve your account.");
+    }
+
+    const result = await response.json();
+
+    if (!result.success || !result.user) {
+      throw new Error("Unable to identify your account.");
+    }
+
+    const user = result.user;
+
+    currentUser = user;
+
+    // USER INFORMATION
+
+    const fullName = `${user.firstName || ""} ${user.lastName || ""}`.trim();
+
+    if (userName) {
+      userName.textContent = fullName || "there";
+    }
+
+    // PLAN
+
+    updatePlanUI(user);
+
+    // MESSAGE USAGE
+
+    updateMessageUsage(user);
+
+    // COMPANIONS
+
+    updateCompanionInterface(user);
+
+    console.log("BUDDIES DASHBOARD LOADED");
+
+    console.log("USER:", user);
+  } catch (error) {
+    console.error("DASHBOARD ERROR:", error);
+
+    alert(
+      "Could not load your dashboard. Please check your connection and try again.",
+    );
+  }
+}
+
+// ==========================================
 // INITIALISE DASHBOARD
 // ==========================================
 
 loadDashboard();
-// ```
