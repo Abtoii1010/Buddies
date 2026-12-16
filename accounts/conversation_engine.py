@@ -14,7 +14,6 @@ from .memory_engine import (
 def get_active_settings(profile):
 
     active = profile.active_companion
-
     settings_data = profile.companion_settings or {}
 
     if active and active in settings_data:
@@ -22,7 +21,19 @@ def get_active_settings(profile):
         companion = settings_data[active]
 
         if isinstance(companion, dict):
-            return companion
+            return {
+                "name": companion.get("name") or active,
+                "personality": companion.get(
+                    "personality", ["Friendly"]
+                ),
+                "communicationStyle": companion.get(
+                    "communicationStyle",
+                    "Casual and natural"
+                ),
+                "customInstructions": companion.get(
+                    "customInstructions", ""
+                ),
+            }
 
     return {
         "name": profile.companion_name or "Buddy",
@@ -40,11 +51,7 @@ def get_active_settings(profile):
 
 def clean_text(text):
 
-    return re.sub(
-        r"\s+",
-        " ",
-        text.lower().strip()
-    )
+    return re.sub(r"\s+", " ", text.lower().strip())
 
 
 def contains_phrase(text, phrases):
@@ -67,8 +74,7 @@ def get_personality(profile):
     settings_data = get_active_settings(profile)
 
     personalities = settings_data.get(
-        "personality",
-        ["Friendly"]
+        "personality", ["Friendly"]
     )
 
     if isinstance(personalities, str):
@@ -91,25 +97,67 @@ def personality_style(profile):
 
     personalities = get_personality(profile)
 
-    if any(
-        "funny" in p or "humor" in p
-        for p in personalities
-    ):
+    if any("funny" in p or "humor" in p for p in personalities):
         return "funny"
 
-    if any(
-        "calm" in p or "quiet" in p
-        for p in personalities
-    ):
+    if any("calm" in p or "quiet" in p for p in personalities):
         return "calm"
 
-    if any(
-        "motivat" in p
-        for p in personalities
-    ):
+    if any("motivat" in p for p in personalities):
         return "motivational"
 
+    if any("professional" in p for p in personalities):
+        return "professional"
+
+    if any("thoughtful" in p for p in personalities):
+        return "thoughtful"
+
     return "caring"
+
+
+# ==========================================
+# COMMUNICATION STYLE
+# ==========================================
+
+def get_communication_style(profile):
+
+    settings_data = get_active_settings(profile)
+
+    return settings_data.get(
+        "communicationStyle",
+        "Casual and natural"
+    )
+
+
+def apply_communication_style(response, profile):
+
+    style = get_communication_style(profile)
+
+    response = response.strip()
+
+    if style == "Short and straightforward":
+
+        sentences = re.split(
+            r"(?<=[.!?])\s+",
+            response
+        )
+
+        response = " ".join(sentences[:2])
+
+    elif style == "Detailed explanations":
+
+        # Fallback responses remain concise.
+        # Full detailed explanations are handled by Claude.
+        response = response
+
+    elif style == "Calm and gentle":
+
+        response = response.replace(
+            "Wait, don't leave out",
+            "Take your time and tell me"
+        )
+
+    return response
 
 
 # ==========================================
@@ -427,6 +475,8 @@ def generate_response(profile, conversation):
 
     emotion = detect_emotion(latest)
 
+    response = None
+
     # GREETINGS
 
     if re.fullmatch(
@@ -434,7 +484,7 @@ def generate_response(profile, conversation):
         latest
     ):
 
-        return choose_response([
+        response = choose_response([
             "Hey! It's nice hearing from you. How have you been?",
             "Hello! What's been happening in your world lately?",
             "Hey, welcome back! How has your day treated you?"
@@ -442,7 +492,7 @@ def generate_response(profile, conversation):
 
     # MEMORY QUESTIONS
 
-    if contains_phrase(latest, [
+    elif contains_phrase(latest, [
         "do you remember",
         "what did we discuss",
         "what did i tell you",
@@ -456,56 +506,60 @@ def generate_response(profile, conversation):
                 for memory in memories[:4]
             ]
 
-            return (
+            response = (
                 "I remember a few things you've shared with me: "
                 + "; ".join(remembered)
                 + ". Is there something specific you'd like to revisit?"
             )
 
-        topics = get_previous_topics(
-            messages[:-1]
-        )
+        else:
 
-        if topics:
-
-            return (
-                "From this conversation, we've talked about "
-                + ", ".join(topics[-4:])
-                + ". Which part would you like to revisit?"
+            topics = get_previous_topics(
+                messages[:-1]
             )
 
-        return (
-            "I can look through what you've shared with me, "
-            "but I don't have a saved memory to bring up yet."
-        )
+            if topics:
+
+                response = (
+                    "From this conversation, we've talked about "
+                    + ", ".join(topics[-4:])
+                    + ". Which part would you like to revisit?"
+                )
+
+            else:
+
+                response = (
+                    "I can look through what you've shared with me, "
+                    "but I don't have a saved memory to bring up yet."
+                )
 
     # HOW ARE YOU?
 
-    if contains_phrase(latest, [
+    elif contains_phrase(latest, [
         "how are you",
         "how have you been",
         "how are things"
     ]):
 
-        return (
+        response = (
             "I'm doing well, thanks for asking! "
             "How have things been going on your side?"
         )
 
     # EXAMS
 
-    if topic == "exams" or previous_topic == "exams":
+    elif topic == "exams" or previous_topic == "exams":
 
-        return handle_exam_situation(
+        response = handle_exam_situation(
             latest,
             messages
         )
 
     # EMOTIONS
 
-    if emotion == "sad":
+    elif emotion == "sad":
 
-        return choose_response([
+        response = choose_response([
             "I'm sorry you're having such a difficult time. "
             "Has something happened recently?",
 
@@ -515,99 +569,124 @@ def generate_response(profile, conversation):
             "I hear you. What's been weighing on your mind lately?"
         ], messages)
 
-    if emotion == "happy":
+    elif emotion == "happy":
 
-        return choose_response([
+        response = choose_response([
             "That's wonderful! What happened?",
             "I'm glad to hear that. What's the best part?",
             "That's exciting! Tell me more."
         ], messages)
 
-    if emotion == "angry":
+    elif emotion == "angry":
 
-        return (
+        response = (
             "It sounds like something has really frustrated you. "
             "What happened?"
         )
 
-    if emotion == "anxious":
+    elif emotion == "anxious":
 
-        return (
+        response = (
             "It sounds like you have a lot on your mind. "
             "What's worrying you the most right now?"
         )
 
-    if emotion == "confused":
+    elif emotion == "confused":
 
-        return (
+        response = (
             "It's okay not to have everything figured out. "
             "Which part are you finding difficult?"
         )
 
     # APOLOGIES
 
-    if contains_phrase(latest, [
+    elif contains_phrase(latest, [
         "sorry", "apologize",
         "forgive", "forgiveness"
     ]):
 
-        return (
+        response = (
             "Thank you for being open about that. "
             "What happened that made you feel you needed to apologize?"
         )
 
     # THANK YOU
 
-    if contains_phrase(latest, [
+    elif contains_phrase(latest, [
         "thank you", "thanks", "appreciate"
     ]):
 
-        return (
+        response = (
             "You're welcome! I'm glad I could help. "
             "What else is on your mind?"
         )
 
     # PERSONALITY
 
-    if style == "funny":
-
-        responses = [
-            "Okay, you've got my attention. What happened next?",
-            "Wait, don't leave out the interesting details!",
-            "I need the full story. Go on!"
-        ]
-
-    elif style == "motivational":
-
-        responses = [
-            "Let's work through this one step at a time. "
-            "What's the next thing you can do?",
-
-            "Every experience gives us something to learn. "
-            "What do you think about the situation?",
-
-            "You don't have to figure everything out today. "
-            "Let's start with what matters most."
-        ]
-
-    elif style == "calm":
-
-        responses = [
-            "I'm listening. Take your time.",
-            "Let's think about that together. What happened?",
-            "That's worth exploring. Tell me more."
-        ]
-
     else:
 
-        responses = [
-            "I'm following you. What happened next?",
-            "I see. What was going through your mind?",
-            "Tell me more about that. I'd like to understand.",
-            "How do you feel about everything now?"
-        ]
+        if style == "funny":
 
-    return choose_response(
-        responses,
-        messages
+            responses = [
+                "Okay, you've got my attention. What happened next?",
+                "Wait, don't leave out the interesting details!",
+                "I need the full story. Go on!"
+            ]
+
+        elif style == "motivational":
+
+            responses = [
+                "Let's work through this one step at a time. "
+                "What's the next thing you can do?",
+
+                "Every experience gives us something to learn. "
+                "What do you think about the situation?",
+
+                "You don't have to figure everything out today. "
+                "Let's start with what matters most."
+            ]
+
+        elif style == "calm":
+
+            responses = [
+                "I'm listening. Take your time.",
+                "Let's think about that together. What happened?",
+                "That's worth exploring. Tell me more."
+            ]
+
+        elif style == "professional":
+
+            responses = [
+                "Let's look at the situation carefully. What happened?",
+                "I understand. What outcome are you hoping for?",
+                "Let's consider the available options."
+            ]
+
+        elif style == "thoughtful":
+
+            responses = [
+                "That's interesting. What do you think it means for you?",
+                "I'd like to understand your perspective a little better.",
+                "What do you think is the most important part of this?"
+            ]
+
+        else:
+
+            responses = [
+                "I'm following you. What happened next?",
+                "I see. What was going through your mind?",
+                "Tell me more about that. I'd like to understand.",
+                "How do you feel about everything now?"
+            ]
+
+        response = choose_response(
+            responses,
+            messages
+        )
+
+    # APPLY SELECTED COMMUNICATION STYLE
+
+    return apply_communication_style(
+        response,
+        profile
     )
