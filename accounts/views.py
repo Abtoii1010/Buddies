@@ -15,15 +15,16 @@ from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.utils.dateparse import parse_date
 
-from .models import (
-    Profile,
-    Conversation,
-    Message,
-    CompanionMemory,
-)
-
+from .models import Profile, Conversation, Message, CompanionMemory
 from .conversation_engine import generate_response
 from .ai_engine import generate_ai_response
+
+from .image_service import (
+    validate_image,
+    upload_chat_image,
+    get_secure_image_url,
+    delete_chat_image,
+)
 
 
 # =====================================================
@@ -74,7 +75,6 @@ PLAN_LIMITS = {
         "price": 0,
         "name": "Free",
     },
-
     "standard": {
         "messages": 100,
         "companions": 3,
@@ -83,7 +83,6 @@ PLAN_LIMITS = {
         "price": 14.99,
         "name": "Standard",
     },
-
     "premium": {
         "messages": 250,
         "companions": 10,
@@ -100,7 +99,6 @@ PLAN_LIMITS = {
 # =====================================================
 
 def default_companion_settings(companion):
-
     return {
         "name": companion,
         "personality": ["Friendly"],
@@ -110,57 +108,39 @@ def default_companion_settings(companion):
 
 
 def get_companion_settings(profile, companion):
-
     settings_data = profile.companion_settings or {}
-
     result = settings_data.get(companion)
 
     if not isinstance(result, dict):
         return default_companion_settings(companion)
 
-    defaults = default_companion_settings(companion)
-
     return {
-        **defaults,
+        **default_companion_settings(companion),
         **result,
     }
 
 
 def sync_legacy_companion_fields(profile):
-
     active = profile.active_companion
 
     if not active:
         return
 
-    settings_data = get_companion_settings(
-        profile,
-        active
-    )
+    settings_data = get_companion_settings(profile, active)
 
-    profile.companion_name = settings_data.get(
-        "name",
-        active
-    )
-
+    profile.companion_name = settings_data.get("name", active)
     profile.companion_personality = settings_data.get(
-        "personality",
-        ["Friendly"]
+        "personality", ["Friendly"]
     )
-
     profile.communication_style = settings_data.get(
-        "communicationStyle",
-        "Casual and natural"
+        "communicationStyle", "Casual and natural"
     )
-
     profile.custom_instructions = settings_data.get(
-        "customInstructions",
-        ""
+        "customInstructions", ""
     )
 
 
 def initialize_companions(profile):
-
     changed = False
 
     if not isinstance(profile.selected_companions, list):
@@ -171,11 +151,9 @@ def initialize_companions(profile):
         profile.companion_settings = {}
         changed = True
 
-    # Remove invalid or duplicate companion entries.
     cleaned = []
 
     for companion in profile.selected_companions:
-
         if (
             isinstance(companion, str)
             and companion in AVAILABLE_COMPANIONS
@@ -188,23 +166,17 @@ def initialize_companions(profile):
         changed = True
 
     for companion in profile.selected_companions:
-
         if companion not in profile.companion_settings:
-
             profile.companion_settings[companion] = (
                 default_companion_settings(companion)
             )
-
             changed = True
 
     if profile.active_companion not in profile.selected_companions:
-
         profile.active_companion = (
             profile.selected_companions[0]
-            if profile.selected_companions
-            else ""
+            if profile.selected_companions else ""
         )
-
         changed = True
 
     sync_legacy_companion_fields(profile)
@@ -220,27 +192,16 @@ def initialize_companions(profile):
 # =====================================================
 
 def get_plan_details(profile):
-
-    return PLAN_LIMITS.get(
-        profile.plan,
-        PLAN_LIMITS["free"]
-    )
+    return PLAN_LIMITS.get(profile.plan, PLAN_LIMITS["free"])
 
 
 def refresh_subscription(profile):
-
     now = timezone.now()
 
     if profile.plan == "free":
-
         if profile.subscription_status != "free":
-
             profile.subscription_status = "free"
-
-            profile.save(update_fields=[
-                "subscription_status"
-            ])
-
+            profile.save(update_fields=["subscription_status"])
         return profile
 
     valid_status = profile.subscription_status in [
@@ -254,11 +215,8 @@ def refresh_subscription(profile):
     )
 
     if not valid_status or not valid_expiry:
-
         profile.plan = "free"
-
         profile.subscription_status = "expired"
-
         profile.save(update_fields=[
             "plan",
             "subscription_status",
@@ -272,14 +230,11 @@ def refresh_subscription(profile):
 # =====================================================
 
 def reset_daily_usage(profile):
-
     today = timezone.localdate()
 
     if profile.usage_date != today:
-
         profile.messages_used = 0
         profile.usage_date = today
-
         profile.save(update_fields=[
             "messages_used",
             "usage_date",
@@ -293,15 +248,12 @@ def reset_daily_usage(profile):
 # =====================================================
 
 def reset_monthly_voice_usage(profile):
-
     today = timezone.localdate()
     current_month = today.replace(day=1)
 
     if profile.voice_usage_month != current_month:
-
         profile.voice_minutes_used = 0
         profile.voice_usage_month = current_month
-
         profile.save(update_fields=[
             "voice_minutes_used",
             "voice_usage_month",
@@ -315,16 +267,12 @@ def reset_monthly_voice_usage(profile):
 # =====================================================
 
 def reset_companion_replacements(profile):
-
     today = timezone.localdate()
     current_month = today.replace(day=1)
 
     if profile.companion_replacement_month != current_month:
-
         profile.companion_replacements_used = 0
-
         profile.companion_replacement_month = current_month
-
         profile.save(update_fields=[
             "companion_replacements_used",
             "companion_replacement_month",
@@ -334,15 +282,11 @@ def reset_companion_replacements(profile):
 
 
 def get_replacement_details(profile):
-
     reset_companion_replacements(profile)
-
     plan = get_plan_details(profile)
-
     limit = plan["replacements"]
 
     if limit is None:
-
         return {
             "replacementLimit": None,
             "replacementsUsed": profile.companion_replacements_used,
@@ -364,7 +308,6 @@ def get_replacement_details(profile):
 
 
 def can_replace_companion(profile):
-
     details = get_replacement_details(profile)
 
     if details["unlimitedReplacements"]:
@@ -374,9 +317,7 @@ def can_replace_companion(profile):
 
 
 def consume_replacement(profile):
-
     reset_companion_replacements(profile)
-
     plan = get_plan_details(profile)
 
     if plan["replacements"] is None:
@@ -386,7 +327,6 @@ def consume_replacement(profile):
         return False
 
     profile.companion_replacements_used += 1
-
     profile.save(update_fields=[
         "companion_replacements_used",
         "companion_replacement_month",
@@ -400,15 +340,10 @@ def consume_replacement(profile):
 # =====================================================
 
 def refresh_profile(profile):
-
     refresh_subscription(profile)
-
     reset_daily_usage(profile)
-
     reset_monthly_voice_usage(profile)
-
     reset_companion_replacements(profile)
-
     return profile
 
 
@@ -417,27 +352,17 @@ def refresh_profile(profile):
 # =====================================================
 
 def companion_response(profile, message="Success"):
-
     plan = get_plan_details(profile)
-
     replacement_details = get_replacement_details(profile)
 
     return JsonResponse({
-
         "success": True,
-
         "message": message,
-
         "activeCompanion": profile.active_companion,
-
         "selectedCompanions": profile.selected_companions,
-
         "companionSettings": profile.companion_settings,
-
         "companionLimit": plan["companions"],
-
         **replacement_details,
-
     })
 
 
@@ -446,9 +371,7 @@ def companion_response(profile, message="Success"):
 # =====================================================
 
 def load_json(request):
-
     try:
-
         data = json.loads(request.body)
 
         if not isinstance(data, dict):
@@ -457,7 +380,6 @@ def load_json(request):
         return data
 
     except (json.JSONDecodeError, UnicodeDecodeError, TypeError):
-
         return None
 
 
@@ -467,15 +389,11 @@ def load_json(request):
 
 @ensure_csrf_cookie
 def csrf_token(request):
-
     token = get_token(request)
 
     return JsonResponse({
-
         "success": True,
-
         "csrfToken": token,
-
     })
 
 
@@ -486,69 +404,54 @@ def csrf_token(request):
 @require_POST
 @csrf_protect
 def register(request):
-
     data = load_json(request)
 
     if data is None:
-
         return JsonResponse({
             "success": False,
             "message": "Invalid request data.",
         }, status=400)
 
     email = data.get("email", "").strip().lower()
-
     password = data.get("password", "")
 
     if not email or not password:
-
         return JsonResponse({
             "success": False,
             "message": "Please enter your email and password.",
         }, status=400)
 
     if User.objects.filter(email=email).exists():
-
         return JsonResponse({
             "success": False,
             "message": "An account with this email already exists.",
         }, status=409)
 
     try:
-
         validate_password(password)
-
     except ValidationError as error:
-
         return JsonResponse({
             "success": False,
             "message": error.messages[0],
         }, status=400)
 
     try:
-
         with transaction.atomic():
-
             user = User.objects.create_user(
                 username=email,
                 email=email,
                 password=password,
             )
-
             Profile.objects.create(user=user)
 
         login(request, user)
 
         return JsonResponse({
-
             "success": True,
-
             "message": "Your Buddies account has been created!",
-
         }, status=201)
 
     except IntegrityError:
-
         return JsonResponse({
             "success": False,
             "message": "This account could not be created.",
@@ -562,18 +465,15 @@ def register(request):
 @require_POST
 @csrf_protect
 def user_login(request):
-
     data = load_json(request)
 
     if data is None:
-
         return JsonResponse({
             "success": False,
             "message": "Invalid request data.",
         }, status=400)
 
     email = data.get("email", "").strip().lower()
-
     password = data.get("password", "")
 
     user = authenticate(
@@ -583,7 +483,6 @@ def user_login(request):
     )
 
     if user is None:
-
         return JsonResponse({
             "success": False,
             "message": "Invalid email or password.",
@@ -592,11 +491,8 @@ def user_login(request):
     login(request, user)
 
     return JsonResponse({
-
         "success": True,
-
         "message": "Login successful!",
-
     })
 
 
@@ -607,9 +503,7 @@ def user_login(request):
 @require_POST
 @csrf_protect
 def save_profile(request):
-
     if not request.user.is_authenticated:
-
         return JsonResponse({
             "success": False,
             "message": "Please log in first.",
@@ -618,34 +512,24 @@ def save_profile(request):
     data = load_json(request)
 
     if data is None:
-
         return JsonResponse({
             "success": False,
             "message": "Invalid request data.",
         }, status=400)
 
     try:
-
         with transaction.atomic():
-
             profile = Profile.objects.select_for_update().get(
                 user=request.user
             )
 
             refresh_profile(profile)
-
             initialize_companions(profile)
 
-            # -----------------------------------------
-            # INITIAL COMPANION SELECTION
-            # -----------------------------------------
-
             if "selectedCompanions" in data:
-
                 selected = data["selectedCompanions"]
 
                 if not isinstance(selected, list):
-
                     return JsonResponse({
                         "success": False,
                         "message": "Invalid companion selection.",
@@ -656,14 +540,12 @@ def save_profile(request):
                     and item in AVAILABLE_COMPANIONS
                     for item in selected
                 ):
-
                     return JsonResponse({
                         "success": False,
                         "message": "Invalid companion selection.",
                     }, status=400)
 
                 if len(selected) != len(set(selected)):
-
                     return JsonResponse({
                         "success": False,
                         "message": "Duplicate companion selections are not allowed.",
@@ -672,33 +554,27 @@ def save_profile(request):
                 plan = get_plan_details(profile)
 
                 if len(selected) > plan["companions"]:
-
                     return JsonResponse({
                         "success": False,
                         "message": (
-                            f"Your {plan['name']} plan "
-                            f"allows only {plan['companions']} companion(s)."
+                            f"Your {plan['name']} plan allows only "
+                            f"{plan['companions']} companion(s)."
                         ),
                     }, status=403)
 
                 if profile.selected_companions:
-
                     if set(selected) != set(profile.selected_companions):
-
                         return JsonResponse({
                             "success": False,
                             "message": (
-                                "Use the companion management "
-                                "features to change your companions."
+                                "Use the companion management features "
+                                "to change your companions."
                             ),
                         }, status=403)
-
                 else:
-
                     profile.selected_companions = selected
 
                     for companion in selected:
-
                         profile.companion_settings[companion] = (
                             default_companion_settings(companion)
                         )
@@ -706,17 +582,11 @@ def save_profile(request):
                     if selected:
                         profile.active_companion = selected[0]
 
-            # -----------------------------------------
-            # PERSONAL INFORMATION
-            # -----------------------------------------
-
             first_name = data.get("firstName")
             last_name = data.get("lastName")
 
             if first_name is not None:
-
                 if not isinstance(first_name, str):
-
                     return JsonResponse({
                         "success": False,
                         "message": "Invalid first name.",
@@ -725,9 +595,7 @@ def save_profile(request):
                 request.user.first_name = first_name.strip()
 
             if last_name is not None:
-
                 if not isinstance(last_name, str):
-
                     return JsonResponse({
                         "success": False,
                         "message": "Invalid last name.",
@@ -740,18 +608,11 @@ def save_profile(request):
                 "last_name",
             ])
 
-            # -----------------------------------------
-            # DATE OF BIRTH
-            # -----------------------------------------
-
             date_of_birth = data.get("dateOfBirth")
 
             if date_of_birth is not None:
-
                 if date_of_birth:
-
                     if not isinstance(date_of_birth, str):
-
                         return JsonResponse({
                             "success": False,
                             "message": "Invalid date of birth.",
@@ -760,28 +621,19 @@ def save_profile(request):
                     parsed_date = parse_date(date_of_birth)
 
                     if parsed_date is None:
-
                         return JsonResponse({
                             "success": False,
                             "message": "Invalid date of birth.",
                         }, status=400)
 
                     profile.date_of_birth = parsed_date
-
                 else:
-
                     profile.date_of_birth = None
-
-            # -----------------------------------------
-            # GENDER
-            # -----------------------------------------
 
             gender = data.get("gender")
 
             if gender is not None:
-
                 if not isinstance(gender, str):
-
                     return JsonResponse({
                         "success": False,
                         "message": "Invalid gender information.",
@@ -789,12 +641,7 @@ def save_profile(request):
 
                 profile.gender = gender
 
-            # -----------------------------------------
-            # INITIAL COMPANION CUSTOMIZATION
-            # -----------------------------------------
-
             if profile.selected_companions:
-
                 active = profile.active_companion
 
                 settings_data = get_companion_settings(
@@ -803,11 +650,9 @@ def save_profile(request):
                 )
 
                 if "companionCustomName" in data:
-
                     name = data["companionCustomName"]
 
                     if not isinstance(name, str) or len(name) > 100:
-
                         return JsonResponse({
                             "success": False,
                             "message": "Invalid companion name.",
@@ -816,7 +661,6 @@ def save_profile(request):
                     settings_data["name"] = name.strip() or active
 
                 if "companionPersonality" in data:
-
                     personality = data["companionPersonality"]
 
                     if (
@@ -827,7 +671,6 @@ def save_profile(request):
                             for item in personality
                         )
                     ):
-
                         return JsonResponse({
                             "success": False,
                             "message": "Invalid personality selection.",
@@ -836,14 +679,12 @@ def save_profile(request):
                     settings_data["personality"] = personality
 
                 if "communicationStyle" in data:
-
                     style = data["communicationStyle"]
 
                     if (
                         not isinstance(style, str)
                         or style not in COMMUNICATION_OPTIONS
                     ):
-
                         return JsonResponse({
                             "success": False,
                             "message": "Invalid communication style.",
@@ -852,37 +693,33 @@ def save_profile(request):
                     settings_data["communicationStyle"] = style
 
                 if "customInstructions" in data:
-
                     instructions = data["customInstructions"]
 
                     if (
                         not isinstance(instructions, str)
                         or len(instructions) > 500
                     ):
-
                         return JsonResponse({
                             "success": False,
-                            "message": "Custom instructions must be 500 characters or fewer.",
+                            "message": (
+                                "Custom instructions must be "
+                                "500 characters or fewer."
+                            ),
                         }, status=400)
 
                     settings_data["customInstructions"] = instructions
 
                 profile.companion_settings[active] = settings_data
-
                 sync_legacy_companion_fields(profile)
 
             profile.save()
 
         return JsonResponse({
-
             "success": True,
-
             "message": "Your Buddies profile has been saved!",
-
         })
 
     except Profile.DoesNotExist:
-
         return JsonResponse({
             "success": False,
             "message": "Profile not found.",
@@ -895,50 +732,35 @@ def save_profile(request):
 
 @require_GET
 def current_user(request):
-
     if not request.user.is_authenticated:
-
         return JsonResponse({
             "success": False,
             "message": "You are not logged in.",
         }, status=401)
 
-    profile, created = Profile.objects.get_or_create(
-        user=request.user
-    )
+    Profile.objects.get_or_create(user=request.user)
 
     with transaction.atomic():
-
         profile = Profile.objects.select_for_update().get(
             user=request.user
         )
 
         refresh_profile(profile)
-
         initialize_companions(profile)
-
         profile.save()
 
     plan_details = get_plan_details(profile)
-
     replacement_details = get_replacement_details(profile)
 
     daily_limit = plan_details["messages"]
-
     monthly_voice_limit = plan_details["voice_minutes"]
 
     return JsonResponse({
-
         "success": True,
-
         "user": {
-
             "id": request.user.id,
-
             "email": request.user.email,
-
             "firstName": request.user.first_name,
-
             "lastName": request.user.last_name,
 
             "dateOfBirth": (
@@ -947,29 +769,17 @@ def current_user(request):
             ),
 
             "gender": profile.gender,
-
             "selectedCompanions": profile.selected_companions,
-
             "activeCompanion": profile.active_companion,
-
             "companionSettings": profile.companion_settings,
-
             "companionName": profile.companion_name,
-
             "companionPersonality": profile.companion_personality,
-
             "communicationStyle": profile.communication_style,
-
             "customInstructions": profile.custom_instructions,
-
             "availableCompanions": AVAILABLE_COMPANIONS,
-
             "plan": profile.plan,
-
             "planName": plan_details["name"],
-
             "planPrice": plan_details["price"],
-
             "subscriptionStatus": profile.subscription_status,
 
             "subscriptionExpiresAt": (
@@ -978,7 +788,6 @@ def current_user(request):
             ),
 
             "messagesUsed": profile.messages_used,
-
             "dailyMessageLimit": daily_limit,
 
             "messagesRemaining": max(
@@ -987,20 +796,16 @@ def current_user(request):
             ),
 
             "companionLimit": plan_details["companions"],
-
             **replacement_details,
 
             "voiceMinutesUsed": profile.voice_minutes_used,
-
             "monthlyVoiceLimit": monthly_voice_limit,
 
             "voiceMinutesRemaining": max(
                 0,
                 monthly_voice_limit - profile.voice_minutes_used
             ),
-
         }
-
     })
 
 
@@ -1011,9 +816,7 @@ def current_user(request):
 @require_POST
 @csrf_protect
 def add_companion(request):
-
     if not request.user.is_authenticated:
-
         return JsonResponse({
             "success": False,
             "message": "Please log in first.",
@@ -1022,7 +825,6 @@ def add_companion(request):
     data = load_json(request)
 
     if data is None:
-
         return JsonResponse({
             "success": False,
             "message": "Invalid request data.",
@@ -1031,26 +833,22 @@ def add_companion(request):
     companion = data.get("companion")
 
     if not isinstance(companion, str) or companion not in AVAILABLE_COMPANIONS:
-
         return JsonResponse({
             "success": False,
             "message": "Invalid companion.",
         }, status=400)
 
     with transaction.atomic():
-
         profile = Profile.objects.select_for_update().get(
             user=request.user
         )
 
         refresh_profile(profile)
-
         initialize_companions(profile)
 
         plan = get_plan_details(profile)
 
         if profile.plan == "free":
-
             return JsonResponse({
                 "success": False,
                 "upgradeRequired": True,
@@ -1058,14 +856,12 @@ def add_companion(request):
             }, status=403)
 
         if companion in profile.selected_companions:
-
             return JsonResponse({
                 "success": False,
                 "message": "You already have this companion.",
             }, status=409)
 
         if len(profile.selected_companions) >= plan["companions"]:
-
             return JsonResponse({
                 "success": False,
                 "upgradeRequired": True,
@@ -1082,7 +878,6 @@ def add_companion(request):
             profile.active_companion = companion
 
         sync_legacy_companion_fields(profile)
-
         profile.save()
 
     return companion_response(
@@ -1098,9 +893,7 @@ def add_companion(request):
 @require_POST
 @csrf_protect
 def switch_companion(request):
-
     if not request.user.is_authenticated:
-
         return JsonResponse({
             "success": False,
             "message": "Please log in first.",
@@ -1109,7 +902,6 @@ def switch_companion(request):
     data = load_json(request)
 
     if data is None:
-
         return JsonResponse({
             "success": False,
             "message": "Invalid request data.",
@@ -1118,43 +910,37 @@ def switch_companion(request):
     companion = data.get("companion")
 
     if not isinstance(companion, str) or companion not in AVAILABLE_COMPANIONS:
-
         return JsonResponse({
             "success": False,
             "message": "Invalid companion.",
         }, status=400)
 
     with transaction.atomic():
-
         profile = Profile.objects.select_for_update().get(
             user=request.user
         )
 
         refresh_profile(profile)
-
         initialize_companions(profile)
 
         if companion not in profile.selected_companions:
-
             return JsonResponse({
                 "success": False,
                 "message": "You do not have this companion.",
             }, status=403)
 
-        if profile.plan == "free":
-
-            if companion != profile.active_companion:
-
-                return JsonResponse({
-                    "success": False,
-                    "upgradeRequired": True,
-                    "message": "Upgrade your plan to switch companions.",
-                }, status=403)
+        if (
+            profile.plan == "free"
+            and companion != profile.active_companion
+        ):
+            return JsonResponse({
+                "success": False,
+                "upgradeRequired": True,
+                "message": "Upgrade your plan to switch companions.",
+            }, status=403)
 
         profile.active_companion = companion
-
         sync_legacy_companion_fields(profile)
-
         profile.save()
 
     return companion_response(
@@ -1170,9 +956,7 @@ def switch_companion(request):
 @require_POST
 @csrf_protect
 def remove_companion(request):
-
     if not request.user.is_authenticated:
-
         return JsonResponse({
             "success": False,
             "message": "Please log in first.",
@@ -1181,7 +965,6 @@ def remove_companion(request):
     data = load_json(request)
 
     if data is None:
-
         return JsonResponse({
             "success": False,
             "message": "Invalid request data.",
@@ -1190,49 +973,41 @@ def remove_companion(request):
     companion = data.get("companion")
 
     if not isinstance(companion, str):
-
         return JsonResponse({
             "success": False,
             "message": "Invalid companion.",
         }, status=400)
 
     with transaction.atomic():
-
         profile = Profile.objects.select_for_update().get(
             user=request.user
         )
 
         refresh_profile(profile)
-
         initialize_companions(profile)
 
         if profile.plan == "free":
-
             return JsonResponse({
                 "success": False,
                 "upgradeRequired": True,
-                "message": "Your Free plan does not allow removing companions.",
+                "message": (
+                    "Your Free plan does not allow removing companions."
+                ),
             }, status=403)
 
         if companion not in profile.selected_companions:
-
             return JsonResponse({
                 "success": False,
                 "message": "You do not have this companion.",
             }, status=404)
 
         if len(profile.selected_companions) <= 1:
-
             return JsonResponse({
                 "success": False,
                 "message": "You must keep at least one companion.",
             }, status=400)
 
-        # Standard removal consumes one replacement.
-        # Premium has unlimited replacements.
-
         if not consume_replacement(profile):
-
             return JsonResponse({
                 "success": False,
                 "replacementLimitReached": True,
@@ -1244,20 +1019,12 @@ def remove_companion(request):
             }, status=403)
 
         profile.selected_companions.remove(companion)
-
-        profile.companion_settings.pop(
-            companion,
-            None
-        )
+        profile.companion_settings.pop(companion, None)
 
         if profile.active_companion == companion:
-
-            profile.active_companion = (
-                profile.selected_companions[0]
-            )
+            profile.active_companion = profile.selected_companions[0]
 
         sync_legacy_companion_fields(profile)
-
         profile.save()
 
     return companion_response(
@@ -1273,9 +1040,7 @@ def remove_companion(request):
 @require_POST
 @csrf_protect
 def replace_companion(request):
-
     if not request.user.is_authenticated:
-
         return JsonResponse({
             "success": False,
             "message": "Please log in first.",
@@ -1284,7 +1049,6 @@ def replace_companion(request):
     data = load_json(request)
 
     if data is None:
-
         return JsonResponse({
             "success": False,
             "message": "Invalid request data.",
@@ -1299,31 +1063,26 @@ def replace_companion(request):
         or old_companion not in AVAILABLE_COMPANIONS
         or new_companion not in AVAILABLE_COMPANIONS
     ):
-
         return JsonResponse({
             "success": False,
             "message": "Invalid companion selection.",
         }, status=400)
 
     if old_companion == new_companion:
-
         return JsonResponse({
             "success": False,
             "message": "Choose a different companion to replace.",
         }, status=400)
 
     with transaction.atomic():
-
         profile = Profile.objects.select_for_update().get(
             user=request.user
         )
 
         refresh_profile(profile)
-
         initialize_companions(profile)
 
         if profile.plan == "free":
-
             return JsonResponse({
                 "success": False,
                 "upgradeRequired": True,
@@ -1331,21 +1090,18 @@ def replace_companion(request):
             }, status=403)
 
         if old_companion not in profile.selected_companions:
-
             return JsonResponse({
                 "success": False,
                 "message": "You do not have the companion being replaced.",
             }, status=404)
 
         if new_companion in profile.selected_companions:
-
             return JsonResponse({
                 "success": False,
                 "message": "You already have the new companion.",
             }, status=409)
 
         if not consume_replacement(profile):
-
             return JsonResponse({
                 "success": False,
                 "replacementLimitReached": True,
@@ -1356,27 +1112,19 @@ def replace_companion(request):
                 **get_replacement_details(profile),
             }, status=403)
 
-        # Replace the companion in the same transaction.
-
         index = profile.selected_companions.index(old_companion)
-
         profile.selected_companions[index] = new_companion
 
-        profile.companion_settings.pop(
-            old_companion,
-            None
-        )
+        profile.companion_settings.pop(old_companion, None)
 
         profile.companion_settings[new_companion] = (
             default_companion_settings(new_companion)
         )
 
         if profile.active_companion == old_companion:
-
             profile.active_companion = new_companion
 
         sync_legacy_companion_fields(profile)
-
         profile.save()
 
     return companion_response(
@@ -1392,9 +1140,7 @@ def replace_companion(request):
 @require_POST
 @csrf_protect
 def update_companion_settings(request):
-
     if not request.user.is_authenticated:
-
         return JsonResponse({
             "success": False,
             "message": "Please log in first.",
@@ -1403,7 +1149,6 @@ def update_companion_settings(request):
     data = load_json(request)
 
     if data is None:
-
         return JsonResponse({
             "success": False,
             "message": "Invalid request data.",
@@ -1412,24 +1157,20 @@ def update_companion_settings(request):
     companion = data.get("companion")
 
     if not isinstance(companion, str) or companion not in AVAILABLE_COMPANIONS:
-
         return JsonResponse({
             "success": False,
             "message": "Invalid companion.",
         }, status=400)
 
     with transaction.atomic():
-
         profile = Profile.objects.select_for_update().get(
             user=request.user
         )
 
         refresh_profile(profile)
-
         initialize_companions(profile)
 
         if companion not in profile.selected_companions:
-
             return JsonResponse({
                 "success": False,
                 "message": "You do not have this companion.",
@@ -1440,17 +1181,10 @@ def update_companion_settings(request):
             companion
         )
 
-        # CUSTOM NAME
-
         if "name" in data:
-
             name = data["name"]
 
-            if (
-                not isinstance(name, str)
-                or len(name) > 100
-            ):
-
+            if not isinstance(name, str) or len(name) > 100:
                 return JsonResponse({
                     "success": False,
                     "message": "Companion name must be 100 characters or fewer.",
@@ -1458,10 +1192,7 @@ def update_companion_settings(request):
 
             settings_data["name"] = name.strip() or companion
 
-        # PERSONALITY
-
         if "personality" in data:
-
             personality = data["personality"]
 
             if (
@@ -1472,7 +1203,6 @@ def update_companion_settings(request):
                     for item in personality
                 )
             ):
-
                 return JsonResponse({
                     "success": False,
                     "message": "Invalid personality selection.",
@@ -1480,17 +1210,13 @@ def update_companion_settings(request):
 
             settings_data["personality"] = personality
 
-        # COMMUNICATION STYLE
-
         if "communicationStyle" in data:
-
             style = data["communicationStyle"]
 
             if (
                 not isinstance(style, str)
                 or style not in COMMUNICATION_OPTIONS
             ):
-
                 return JsonResponse({
                     "success": False,
                     "message": "Invalid communication style.",
@@ -1498,20 +1224,18 @@ def update_companion_settings(request):
 
             settings_data["communicationStyle"] = style
 
-        # CUSTOM INSTRUCTIONS
-
         if "customInstructions" in data:
-
             instructions = data["customInstructions"]
 
             if (
                 not isinstance(instructions, str)
                 or len(instructions) > 500
             ):
-
                 return JsonResponse({
                     "success": False,
-                    "message": "Custom instructions must be 500 characters or fewer.",
+                    "message": (
+                        "Custom instructions must be 500 characters or fewer."
+                    ),
                 }, status=400)
 
             settings_data["customInstructions"] = instructions
@@ -1519,7 +1243,6 @@ def update_companion_settings(request):
         profile.companion_settings[companion] = settings_data
 
         if profile.active_companion == companion:
-
             sync_legacy_companion_fields(profile)
 
         profile.save()
@@ -1537,9 +1260,7 @@ def update_companion_settings(request):
 @require_POST
 @csrf_protect
 def create_conversation(request):
-
     if not request.user.is_authenticated:
-
         return JsonResponse({
             "success": False,
             "message": "Please log in first.",
@@ -1550,19 +1271,12 @@ def create_conversation(request):
     )
 
     return JsonResponse({
-
         "success": True,
-
         "conversation": {
-
             "id": conversation.id,
-
             "title": conversation.title,
-
             "createdAt": conversation.created_at.isoformat(),
-
         }
-
     }, status=201)
 
 
@@ -1572,9 +1286,7 @@ def create_conversation(request):
 
 @require_GET
 def get_conversations(request):
-
     if not request.user.is_authenticated:
-
         return JsonResponse({
             "success": False,
             "message": "Please log in first.",
@@ -1587,7 +1299,6 @@ def get_conversations(request):
     )
 
     if search:
-
         conversations = conversations.filter(
             Q(title__icontains=search) |
             Q(messages__content__icontains=search)
@@ -1596,67 +1307,71 @@ def get_conversations(request):
     results = []
 
     for conversation in conversations:
-
         last_message = conversation.messages.order_by(
             "-created_at"
         ).first()
 
+        preview = "No messages yet."
+
+        if last_message:
+            preview = last_message.content[:120]
+
+            if not preview and last_message.image_public_id:
+                preview = "Image"
+
         results.append({
-
             "id": conversation.id,
-
             "title": conversation.title,
-
             "createdAt": conversation.created_at.isoformat(),
-
             "updatedAt": conversation.updated_at.isoformat(),
-
-            "preview": (
-                last_message.content[:120]
-                if last_message else "No messages yet."
-            )
-
+            "preview": preview,
         })
 
     return JsonResponse({
-
         "success": True,
-
         "conversations": results,
-
     })
 
 
 # =====================================================
-# SEND MESSAGE + CLAUDE INTEGRATION
+# SEND MESSAGE + IMAGE UPLOAD
 # =====================================================
 
 @require_POST
 @csrf_protect
 def send_message(request, conversation_id):
-
     if not request.user.is_authenticated:
-
         return JsonResponse({
             "success": False,
             "message": "Please log in first.",
         }, status=401)
 
+    uploaded_image = None
+    uploaded_public_id = None
+    user_message = None
+    assistant_message = None
+    usage_reserved = False
+
     try:
+        # ACCEPT JSON OR MULTIPART FORM DATA
 
-        data = load_json(request)
+        if request.content_type and request.content_type.startswith(
+            "multipart/form-data"
+        ):
+            content = request.POST.get("content", "")
+            uploaded_image = request.FILES.get("image")
+        else:
+            data = load_json(request)
 
-        if data is None:
+            if data is None:
+                return JsonResponse({
+                    "success": False,
+                    "message": "Invalid request data.",
+                }, status=400)
 
-            return JsonResponse({
-                "success": False,
-                "message": "Invalid request data.",
-            }, status=400)
-
-        content = data.get("content", "")
+            content = data.get("content", "")
 
         if not isinstance(content, str):
-
             return JsonResponse({
                 "success": False,
                 "message": "Invalid message.",
@@ -1664,19 +1379,32 @@ def send_message(request, conversation_id):
 
         content = content.strip()
 
-        if not content:
-
+        if not content and not uploaded_image:
             return JsonResponse({
                 "success": False,
-                "message": "Message cannot be empty.",
+                "message": "Write a message or select an image.",
             }, status=400)
 
         if len(content) > 10000:
-
             return JsonResponse({
                 "success": False,
                 "message": "Your message is too long.",
             }, status=400)
+
+        # VALIDATE IMAGE
+
+        image_format = None
+
+        if uploaded_image:
+            try:
+                image_format = validate_image(uploaded_image)
+            except ValueError as error:
+                return JsonResponse({
+                    "success": False,
+                    "message": str(error),
+                }, status=400)
+
+        # VERIFY CONVERSATION OWNERSHIP
 
         conversation = get_object_or_404(
             Conversation,
@@ -1684,46 +1412,35 @@ def send_message(request, conversation_id):
             user=request.user
         )
 
-        # RESERVE MESSAGE USAGE
+        # RESERVE ONE MESSAGE FROM DAILY QUOTA
 
         with transaction.atomic():
-
             profile = Profile.objects.select_for_update().get(
                 user=request.user
             )
 
             refresh_profile(profile)
-
             initialize_companions(profile)
 
             if not profile.active_companion:
-
                 return JsonResponse({
                     "success": False,
                     "message": "Please select a companion first.",
                 }, status=400)
 
             plan_details = get_plan_details(profile)
-
             daily_limit = plan_details["messages"]
 
             if profile.messages_used >= daily_limit:
-
                 return JsonResponse({
-
                     "success": False,
-
                     "limitReached": True,
-
                     "message": (
                         "You've reached your daily message limit. "
-                        "Your allowance will reset tomorrow."
+                        "Your allowance resets tomorrow."
                     ),
-
                     "plan": profile.plan,
-
                     "dailyLimit": daily_limit,
-
                 }, status=429)
 
             profile.messages_used += 1
@@ -1738,27 +1455,56 @@ def send_message(request, conversation_id):
                 "custom_instructions",
             ])
 
-            user_message = Message.objects.create(
-                conversation=conversation,
-                role="user",
-                content=content,
+            usage_reserved = True
+
+        # UPLOAD IMAGE TO CLOUDINARY
+
+        if uploaded_image:
+            upload_result = upload_chat_image(
+                uploaded_image,
+                request.user.id,
+                conversation.id
             )
 
-        # GENERATE RESPONSE
+            uploaded_public_id = upload_result["public_id"]
+            image_format = upload_result["format"]
 
-        try:
+        # DETERMINE MESSAGE TYPE
 
+        message_type = "text"
+
+        if uploaded_image and content:
+            message_type = "mixed"
+        elif uploaded_image:
+            message_type = "image"
+
+        # SAVE USER MESSAGE
+
+        user_message = Message.objects.create(
+            conversation=conversation,
+            role="user",
+            content=content,
+            image_public_id=uploaded_public_id or "",
+            image_format=image_format or "",
+            message_type=message_type,
+        )
+
+        # GENERATE COMPANION RESPONSE
+
+        if uploaded_image and not content:
+            companion_text = (
+                "I've received your image and saved it successfully. "
+                "Image understanding is not enabled yet, but your "
+                "image is available in this conversation."
+            )
+        else:
             if settings.ANTHROPIC_API_KEY:
-
                 ai_result = generate_ai_response(
                     profile,
                     conversation
                 )
-
                 companion_text = ai_result["text"]
-
             else:
-
                 companion_text = generate_response(
                     profile,
                     conversation
@@ -1768,31 +1514,15 @@ def send_message(request, conversation_id):
                 not isinstance(companion_text, str)
                 or not companion_text.strip()
             ):
-
-                raise ValueError("Empty companion response.")
-
-        except Exception:
-
-            # REFUND MESSAGE USAGE
-
-            with transaction.atomic():
-
-                locked_profile = Profile.objects.select_for_update().get(
-                    user=request.user
+                raise RuntimeError(
+                    "The companion returned an empty response."
                 )
 
-                locked_profile.messages_used = max(
-                    0,
-                    locked_profile.messages_used - 1
+            if uploaded_image and content:
+                companion_text += (
+                    "\n\nI've received your image too. "
+                    "Image analysis is not enabled yet."
                 )
-
-                locked_profile.save(update_fields=[
-                    "messages_used",
-                ])
-
-                user_message.delete()
-
-            raise
 
         # SAVE ASSISTANT RESPONSE
 
@@ -1800,91 +1530,128 @@ def send_message(request, conversation_id):
             conversation=conversation,
             role="assistant",
             content=companion_text,
+            message_type="text",
         )
 
         if conversation.title == "New Conversation":
-
-            conversation.title = content[:50]
+            conversation.title = (
+                content[:50] if content else "Image conversation"
+            )
 
         conversation.save()
 
-        # UPDATED USAGE
+        # GENERATE SECURE TEMPORARY IMAGE URL
+
+        image_url = None
+
+        if uploaded_public_id:
+            try:
+                image_url = get_secure_image_url(
+                    uploaded_public_id,
+                    image_format
+                )
+            except Exception as error:
+                print("IMAGE URL ERROR:", error)
+
+        # GET UPDATED USAGE
 
         profile.refresh_from_db()
 
         plan_details = get_plan_details(profile)
-
         daily_limit = plan_details["messages"]
 
         return JsonResponse({
-
             "success": True,
 
             "user_message": {
-
                 "id": user_message.id,
-
                 "role": user_message.role,
-
                 "content": user_message.content,
-
+                "messageType": user_message.message_type,
+                "imageUrl": image_url,
                 "createdAt": user_message.created_at.isoformat(),
-
             },
 
             "assistant_message": {
-
                 "id": assistant_message.id,
-
                 "role": assistant_message.role,
-
                 "content": assistant_message.content,
-
+                "messageType": assistant_message.message_type,
+                "imageUrl": None,
                 "createdAt": assistant_message.created_at.isoformat(),
-
             },
 
+            "messageType": message_type,
+            "imageUrl": image_url,
+
             "usage": {
-
                 "messagesUsed": profile.messages_used,
-
                 "dailyLimit": daily_limit,
-
                 "messagesRemaining": max(
                     0,
                     daily_limit - profile.messages_used
                 ),
-
             }
-
         }, status=201)
 
-    except json.JSONDecodeError:
-
-        return JsonResponse({
-            "success": False,
-            "message": "Invalid request data.",
-        }, status=400)
-
     except Exception as error:
-
         print("CHAT ERROR:", error)
 
+        # REMOVE PARTIALLY CREATED DATABASE MESSAGES
+
+        try:
+            if assistant_message:
+                assistant_message.delete()
+
+            if user_message:
+                user_message.delete()
+        except Exception as cleanup_error:
+            print("MESSAGE CLEANUP ERROR:", cleanup_error)
+
+        # REMOVE UPLOADED CLOUDINARY IMAGE
+
+        if uploaded_public_id:
+            try:
+                delete_chat_image(uploaded_public_id)
+            except Exception as cleanup_error:
+                print("IMAGE CLEANUP ERROR:", cleanup_error)
+
+        # REFUND RESERVED MESSAGE
+
+        if usage_reserved:
+            try:
+                with transaction.atomic():
+                    locked_profile = Profile.objects.select_for_update().get(
+                        user=request.user
+                    )
+
+                    locked_profile.messages_used = max(
+                        0,
+                        locked_profile.messages_used - 1
+                    )
+
+                    locked_profile.save(update_fields=[
+                        "messages_used"
+                    ])
+
+            except Exception as refund_error:
+                print("USAGE REFUND ERROR:", refund_error)
+
         return JsonResponse({
             "success": False,
-            "message": "Unable to process your message.",
+            "message": (
+                "Unable to process your message. Please try again."
+            ),
         }, status=500)
 
 
 # =====================================================
-# GET CONVERSATION MESSAGES
+# GET CONVERSATION MESSAGES + IMAGE URLS
 # =====================================================
 
 @require_GET
 def get_messages(request, conversation_id):
-
     if not request.user.is_authenticated:
-
         return JsonResponse({
             "success": False,
             "message": "Please log in first.",
@@ -1896,43 +1663,45 @@ def get_messages(request, conversation_id):
         user=request.user
     )
 
-    messages = conversation.messages.all()
+    messages = conversation.messages.all().order_by("created_at")
 
     results = []
 
     for message in messages:
+        image_url = None
+
+        if message.image_public_id and message.image_format:
+            try:
+                image_url = get_secure_image_url(
+                    message.image_public_id,
+                    message.image_format
+                )
+            except Exception as error:
+                print("IMAGE HISTORY ERROR:", error)
 
         results.append({
-
             "id": message.id,
-
             "role": message.role,
-
             "content": message.content,
-
+            "messageType": message.message_type,
+            "imageUrl": image_url,
             "createdAt": message.created_at.isoformat(),
-
         })
 
     return JsonResponse({
-
         "success": True,
-
         "messages": results,
-
     })
 
 
 # =====================================================
-# DELETE CONVERSATION
+# DELETE CONVERSATION + CLOUDINARY IMAGES
 # =====================================================
 
 @require_POST
 @csrf_protect
 def delete_conversation(request, conversation_id):
-
     if not request.user.is_authenticated:
-
         return JsonResponse({
             "success": False,
             "message": "Please log in first.",
@@ -1944,14 +1713,26 @@ def delete_conversation(request, conversation_id):
         user=request.user
     )
 
+    image_ids = list(
+        conversation.messages.exclude(
+            image_public_id=""
+        ).values_list(
+            "image_public_id",
+            flat=True
+        )
+    )
+
     conversation.delete()
 
+    for public_id in image_ids:
+        try:
+            delete_chat_image(public_id)
+        except Exception as error:
+            print("CLOUDINARY DELETE ERROR:", error)
+
     return JsonResponse({
-
         "success": True,
-
         "message": "Conversation deleted successfully.",
-
     })
 
 
@@ -1961,9 +1742,7 @@ def delete_conversation(request, conversation_id):
 
 @require_GET
 def get_memories(request):
-
     if not request.user.is_authenticated:
-
         return JsonResponse({
             "success": False,
             "message": "Please log in first.",
@@ -1976,25 +1755,16 @@ def get_memories(request):
     results = []
 
     for memory in memories:
-
         results.append({
-
             "id": memory.id,
-
             "type": memory.memory_type,
-
             "content": memory.content,
-
             "createdAt": memory.created_at.isoformat(),
-
         })
 
     return JsonResponse({
-
         "success": True,
-
         "memories": results,
-
     })
 
 
@@ -2005,9 +1775,7 @@ def get_memories(request):
 @require_POST
 @csrf_protect
 def delete_memory(request, memory_id):
-
     if not request.user.is_authenticated:
-
         return JsonResponse({
             "success": False,
             "message": "Please log in first.",
@@ -2022,11 +1790,8 @@ def delete_memory(request, memory_id):
     memory.delete()
 
     return JsonResponse({
-
         "success": True,
-
         "message": "Memory deleted successfully.",
-
     })
 
 
@@ -2037,9 +1802,7 @@ def delete_memory(request, memory_id):
 @require_POST
 @csrf_protect
 def clear_memories(request):
-
     if not request.user.is_authenticated:
-
         return JsonResponse({
             "success": False,
             "message": "Please log in first.",
@@ -2050,9 +1813,6 @@ def clear_memories(request):
     ).delete()
 
     return JsonResponse({
-
         "success": True,
-
         "message": "All memories have been cleared.",
-
     })

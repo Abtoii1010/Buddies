@@ -1,4 +1,3 @@
-<!-- ```html -->
 <!doctype html>
 <html lang="en">
   <head>
@@ -60,6 +59,132 @@
 
       .message-limit-reached {
         color: #ff7777;
+      }
+
+      /* MESSAGE COMPOSER */
+
+      .chat-footer {
+        position: relative;
+      }
+
+      #messageForm {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .attachment-btn {
+        width: 43px;
+        height: 43px;
+        flex-shrink: 0;
+        border: none;
+        border-radius: 12px;
+        background: rgba(139, 124, 246, 0.14);
+        color: #a99bff;
+        font-size: 21px;
+        cursor: pointer;
+        transition: 0.2s;
+      }
+
+      .attachment-btn:hover {
+        background: rgba(139, 124, 246, 0.28);
+        transform: translateY(-2px);
+      }
+
+      #messageInput {
+        flex: 1;
+        min-width: 0;
+      }
+
+      #sendBtn {
+        flex-shrink: 0;
+      }
+
+      /* IMAGE PREVIEW */
+
+      .image-preview-container {
+        display: none;
+        padding: 12px;
+        margin-bottom: 12px;
+        background: rgba(139, 124, 246, 0.08);
+        border: 1px solid rgba(139, 124, 246, 0.2);
+        border-radius: 12px;
+      }
+
+      .image-preview-container.active {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+
+      .image-preview-wrapper {
+        position: relative;
+        width: 75px;
+        height: 75px;
+        flex-shrink: 0;
+      }
+
+      #imagePreview {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        border-radius: 9px;
+      }
+
+      .remove-image-btn {
+        position: absolute;
+        top: -8px;
+        right: -8px;
+        width: 23px;
+        height: 23px;
+        border: none;
+        border-radius: 50%;
+        background: #ff5555;
+        color: white;
+        font-size: 15px;
+        cursor: pointer;
+      }
+
+      .image-preview-info {
+        flex: 1;
+        min-width: 0;
+      }
+
+      .image-preview-info strong {
+        display: block;
+        font-size: 13px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .image-preview-info span {
+        display: block;
+        margin-top: 5px;
+        font-size: 11px;
+        opacity: 0.65;
+      }
+
+      .image-upload-error {
+        display: none;
+        color: #ff7777;
+        font-size: 12px;
+        margin: 0 0 10px;
+      }
+
+      .image-upload-error.active {
+        display: block;
+      }
+
+      #imageInput {
+        display: none;
+      }
+
+      @media (max-width: 600px) {
+        .attachment-btn {
+          width: 39px;
+          height: 39px;
+        }
       }
     </style>
   </head>
@@ -160,16 +285,70 @@
         <!-- MESSAGE INPUT -->
 
         <footer class="chat-footer">
+          <!-- IMAGE PREVIEW -->
+
+          <div class="image-preview-container" id="imagePreviewContainer">
+            <div class="image-preview-wrapper">
+              <img id="imagePreview" src="" alt="Selected image preview" />
+
+              <button
+                type="button"
+                class="remove-image-btn"
+                id="removeImageBtn"
+                aria-label="Remove image"
+              >
+                ×
+              </button>
+            </div>
+
+            <div class="image-preview-info">
+              <strong id="imageFileName"> Selected image </strong>
+
+              <span id="imageFileSize"></span>
+            </div>
+          </div>
+
+          <!-- IMAGE ERROR -->
+
+          <p class="image-upload-error" id="imageUploadError" role="alert"></p>
+
+          <!-- MESSAGE FORM -->
+
           <form id="messageForm">
+            <!-- HIDDEN IMAGE INPUT -->
+
+            <input
+              type="file"
+              id="imageInput"
+              accept="image/jpeg,image/png,image/webp"
+            />
+
+            <!-- ATTACHMENT BUTTON -->
+
+            <button
+              type="button"
+              class="attachment-btn"
+              id="attachImageBtn"
+              aria-label="Attach image"
+              title="Attach an image"
+            >
+              📎
+            </button>
+
+            <!-- TEXT INPUT -->
+
             <input
               type="text"
               id="messageInput"
               placeholder="Write a message..."
               autocomplete="off"
-              required
             />
 
-            <button type="submit" id="sendBtn">➤</button>
+            <!-- SEND BUTTON -->
+
+            <button type="submit" id="sendBtn" aria-label="Send message">
+              ➤
+            </button>
           </form>
 
           <p class="disclaimer">
@@ -183,4 +362,3 @@
     <script src="index.js"></script>
   </body>
 </html>
-<!-- ``` -->

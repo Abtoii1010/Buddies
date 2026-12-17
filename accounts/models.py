@@ -30,55 +30,41 @@ class Profile(models.Model):
         related_name="profile"
     )
 
-    # ==========================================
     # PERSONAL INFORMATION
-    # ==========================================
 
     date_of_birth = models.DateField(null=True, blank=True)
     gender = models.CharField(max_length=20, blank=True)
 
-    # ==========================================
     # COMPANION SETTINGS
-    # ==========================================
 
-    # All companions selected by the user
     selected_companions = models.JSONField(
         default=list,
         blank=True
     )
 
-    # Currently active companion
     active_companion = models.CharField(
         max_length=100,
         blank=True,
         default=""
     )
 
-    # Individual settings for each companion
     companion_settings = models.JSONField(
         default=dict,
         blank=True
     )
 
-    # ==========================================
     # COMPANION REPLACEMENT TRACKING
-    # ==========================================
 
-    # Number of companion replacements used this month
     companion_replacements_used = models.PositiveIntegerField(
         default=0
     )
 
-    # Month in which the replacement allowance applies
     companion_replacement_month = models.DateField(
         null=True,
         blank=True
     )
 
-    # ==========================================
     # LEGACY COMPANION SETTINGS
-    # Preserved for compatibility
-    # ==========================================
 
     companion_name = models.CharField(
         max_length=100,
@@ -99,9 +85,7 @@ class Profile(models.Model):
         blank=True
     )
 
-    # ==========================================
     # SUBSCRIPTION
-    # ==========================================
 
     plan = models.CharField(
         max_length=20,
@@ -125,9 +109,7 @@ class Profile(models.Model):
         blank=True
     )
 
-    # ==========================================
     # PAYSTACK REFERENCES
-    # ==========================================
 
     paystack_customer_code = models.CharField(
         max_length=100,
@@ -147,9 +129,7 @@ class Profile(models.Model):
         default=""
     )
 
-    # ==========================================
     # DAILY MESSAGE USAGE
-    # ==========================================
 
     messages_used = models.PositiveIntegerField(
         default=0
@@ -159,9 +139,7 @@ class Profile(models.Model):
         default=timezone.localdate
     )
 
-    # ==========================================
     # MONTHLY VOICE USAGE
-    # ==========================================
 
     voice_minutes_used = models.PositiveIntegerField(
         default=0
@@ -171,9 +149,7 @@ class Profile(models.Model):
         default=timezone.localdate
     )
 
-    # ==========================================
     # ACCOUNT CREATION
-    # ==========================================
 
     created_at = models.DateTimeField(
         auto_now_add=True
@@ -221,6 +197,12 @@ class Message(models.Model):
         ("assistant", "Assistant"),
     ]
 
+    MESSAGE_TYPE_CHOICES = [
+        ("text", "Text"),
+        ("image", "Image"),
+        ("mixed", "Text and Image"),
+    ]
+
     conversation = models.ForeignKey(
         Conversation,
         on_delete=models.CASCADE,
@@ -232,7 +214,35 @@ class Message(models.Model):
         choices=ROLE_CHOICES
     )
 
-    content = models.TextField()
+    # Text content.
+    # Blank is allowed for image-only messages.
+
+    content = models.TextField(
+        blank=True,
+        default=""
+    )
+
+    # IMAGE INFORMATION
+    # Images themselves are stored in Cloudinary.
+    # Only their identifiers and metadata are stored here.
+
+    image_public_id = models.CharField(
+        max_length=255,
+        blank=True,
+        default=""
+    )
+
+    image_format = models.CharField(
+        max_length=20,
+        blank=True,
+        default=""
+    )
+
+    message_type = models.CharField(
+        max_length=20,
+        choices=MESSAGE_TYPE_CHOICES,
+        default="text"
+    )
 
     created_at = models.DateTimeField(auto_now_add=True)
 

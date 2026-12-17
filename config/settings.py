@@ -3,6 +3,8 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 import dj_database_url
+import cloudinary
+
 from django.core.exceptions import ImproperlyConfigured
 
 
@@ -60,30 +62,69 @@ ANTHROPIC_MODEL = os.environ.get(
 
 
 # ==========================================
+# CLOUDINARY IMAGE STORAGE
+# ==========================================
+
+CLOUDINARY_CLOUD_NAME = os.environ.get(
+    "CLOUDINARY_CLOUD_NAME",
+    ""
+)
+
+CLOUDINARY_API_KEY = os.environ.get(
+    "CLOUDINARY_API_KEY",
+    ""
+)
+
+CLOUDINARY_API_SECRET = os.environ.get(
+    "CLOUDINARY_API_SECRET",
+    ""
+)
+
+CLOUDINARY_IMAGE_FOLDER = "buddies/chat-images"
+
+# Configure Cloudinary SDK.
+# Images will be uploaded using authenticated delivery.
+# Uploads will be implemented through the Django backend.
+
+if (
+    CLOUDINARY_CLOUD_NAME
+    and CLOUDINARY_API_KEY
+    and CLOUDINARY_API_SECRET
+):
+    cloudinary.config(
+        cloud_name=CLOUDINARY_CLOUD_NAME,
+        api_key=CLOUDINARY_API_KEY,
+        api_secret=CLOUDINARY_API_SECRET,
+        secure=True,
+    )
+
+
+# ==========================================
 # PAYSTACK
 # ==========================================
 
-PAYSTACK_PUBLIC_KEY = os.environ.get("PAYSTACK_PUBLIC_KEY")
-PAYSTACK_SECRET_KEY = os.environ.get("PAYSTACK_SECRET_KEY")
+PAYSTACK_PUBLIC_KEY = os.environ.get(
+    "PAYSTACK_PUBLIC_KEY"
+)
+
+PAYSTACK_SECRET_KEY = os.environ.get(
+    "PAYSTACK_SECRET_KEY"
+)
 
 PAYSTACK_BASE_URL = "https://api.paystack.co"
 
-# Currency actually charged during testing
 PAYSTACK_CURRENCY = os.environ.get(
     "PAYSTACK_CURRENCY",
     "NGN"
 )
 
-# Currency displayed to customers
 PAYSTACK_DISPLAY_CURRENCY = "USD"
 
-# Testing prices in Naira
 PLAN_TEST_PRICES = {
     "standard": 15000,
     "premium": 30000,
 }
 
-# Prices displayed on the Buddies frontend
 PLAN_DISPLAY_PRICES = {
     "standard": 14.99,
     "premium": 29.99,
@@ -118,6 +159,8 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
 
     "corsheaders",
+    "cloudinary",
+
     "accounts",
 ]
 
@@ -222,12 +265,16 @@ USE_TZ = True
 
 
 # ==========================================
-# STATIC FILES
+# STATIC AND MEDIA FILES
 # ==========================================
 
 STATIC_URL = "/static/"
 
 STATIC_ROOT = BASE_DIR / "staticfiles"
+
+# Keep ordinary Django storage local.
+# Chat images will be uploaded directly to Cloudinary
+# using authenticated delivery through the backend.
 
 STORAGES = {
     "default": {
