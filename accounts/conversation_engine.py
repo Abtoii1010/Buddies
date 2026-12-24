@@ -8,6 +8,25 @@ from .memory_engine import (
 
 
 # ==========================================
+# COMPANION PERSONALITIES
+# ==========================================
+
+COMPANION_STYLES = {
+
+    "mother figure": "nurturing",
+    "father figure": "steady",
+    "grandparent": "wise",
+    "male friend": "playful",
+    "female friend": "expressive",
+    "guardian": "protective",
+    "motivator": "motivational",
+    "financial coach": "professional",
+    "ai assistant": "helpful",
+    "custom ai": "adaptive",
+}
+
+
+# ==========================================
 # ACTIVE COMPANION SETTINGS
 # ==========================================
 
@@ -21,6 +40,7 @@ def get_active_settings(profile):
         companion = settings_data[active]
 
         if isinstance(companion, dict):
+
             return {
                 "name": companion.get("name") or active,
                 "personality": companion.get(
@@ -51,7 +71,11 @@ def get_active_settings(profile):
 
 def clean_text(text):
 
-    return re.sub(r"\s+", " ", text.lower().strip())
+    return re.sub(
+        r"\s+",
+        " ",
+        str(text).lower().strip()
+    )
 
 
 def contains_phrase(text, phrases):
@@ -89,18 +113,23 @@ def get_personality(profile):
 def get_companion_type(profile):
 
     return (
-        profile.active_companion or "friend"
+        profile.active_companion or "AI Assistant"
     ).lower()
 
 
 def personality_style(profile):
 
+    companion_type = get_companion_type(profile)
+
+    if companion_type in COMPANION_STYLES:
+        return COMPANION_STYLES[companion_type]
+
     personalities = get_personality(profile)
 
     if any("funny" in p or "humor" in p for p in personalities):
-        return "funny"
+        return "playful"
 
-    if any("calm" in p or "quiet" in p for p in personalities):
+    if any("calm" in p for p in personalities):
         return "calm"
 
     if any("motivat" in p for p in personalities):
@@ -143,19 +172,6 @@ def apply_communication_style(response, profile):
         )
 
         response = " ".join(sentences[:2])
-
-    elif style == "Detailed explanations":
-
-        # Fallback responses remain concise.
-        # Full detailed explanations are handled by Claude.
-        response = response
-
-    elif style == "Calm and gentle":
-
-        response = response.replace(
-            "Wait, don't leave out",
-            "Take your time and tell me"
-        )
 
     return response
 
@@ -385,33 +401,361 @@ def get_recent_user_message(messages, number=3):
 
 
 # ==========================================
-# SITUATION RESPONSES
+# NATURAL CONVERSATION DETECTION
 # ==========================================
 
-def handle_exam_situation(text, messages):
+def is_short_casual_message(text):
+
+    return len(text.split()) <= 5
+
+
+def get_casual_response(text, messages, style):
+
+    # COMPLIMENTS
+
+    if contains_phrase(text, [
+        "you are beautiful",
+        "you're beautiful",
+        "you are cute",
+        "you're cute",
+        "you are amazing",
+        "you're amazing"
+    ]):
+
+        return choose_response([
+            "😂 That's a generous compliment. You've got quite the way with words.",
+            "Well, look at you being all complimentary today 😂",
+            "I'll take that as a very kind review of my conversation skills 😂"
+        ], messages)
+
+    # PLAYFUL TEASING
+
+    if contains_phrase(text, [
+        "you are annoying",
+        "you're annoying",
+        "you are silly",
+        "you're silly",
+        "you are crazy",
+        "you're crazy"
+    ]):
+
+        return choose_response([
+            "😂 What did I do this time?",
+            "I see we're choosing violence against my conversation skills today 😂",
+            "Okay, I'll behave. Probably. 😂"
+        ], messages)
+
+    # LAUGHTER
+
+    if text in [
+        "lol", "lmao", "😂", "😂😂",
+        "haha", "hahaha", "hehe"
+    ]:
+
+        return choose_response([
+            "😂 I see you found that funny.",
+            "That reaction says enough 😂",
+            "Okay, we're having a moment now 😂"
+        ], messages)
+
+    # GUESS WHAT
+
+    if contains_phrase(text, [
+        "guess what",
+        "you know what"
+    ]):
+
+        return choose_response([
+            "What happened? I'm listening.",
+            "Okay, you've got my attention. What's up?",
+            "Go on, tell me!"
+        ], messages)
+
+    # THINKING / UNCERTAINTY
+
+    if text in ["hmm", "hmmm", "hmmmm", "idk", "i don't know"]:
+
+        return choose_response([
+            "Still thinking it through?",
+            "That's okay. You don't have to have an answer immediately.",
+            "Take your time. What's on your mind?"
+        ], messages)
+
+    # GREETINGS
+
+    if re.fullmatch(
+        r"(hi|hello|hey|heyy|heyyy|good morning|good afternoon|good evening)[!. ]*",
+        text
+    ):
+
+        return choose_response([
+            "Hey! What's happening?",
+            "Hello! How's your day going?",
+            "Hey, good to hear from you. What's new?"
+        ], messages)
+
+    return None
+
+
+# ==========================================
+# COMPANION RESPONSE STYLE
+# ==========================================
+
+def get_companion_response(style, emotion, messages):
+
+    responses = {
+
+        "nurturing": {
+
+            "sad": [
+                "That sounds like a lot to carry. You don't have to rush through explaining it.",
+                "I'm listening. What has been making things difficult lately?"
+            ],
+
+            "neutral": [
+                "Tell me what's happening. Let's take it one step at a time.",
+                "I'm following. What happened next?",
+                "You can talk it through at your own pace."
+            ],
+
+            "happy": [
+                "That's lovely news! Tell me more about it.",
+                "That's something worth celebrating. What happened?"
+            ]
+        },
+
+        "steady": {
+
+            "sad": [
+                "That's a difficult situation. Let's work through it calmly.",
+                "I hear you. What do you think would help right now?"
+            ],
+
+            "neutral": [
+                "Let's look at that carefully. What happened?",
+                "I'm following. What are you thinking of doing next?"
+            ],
+
+            "happy": [
+                "That's good progress. You should give yourself credit for it.",
+                "Excellent news. What made the difference?"
+            ]
+        },
+
+        "wise": {
+
+            "sad": [
+                "Some days are harder than others. Take your time telling me about it.",
+                "That sounds difficult. What part has been weighing on you most?"
+            ],
+
+            "neutral": [
+                "Interesting. There's usually more to a situation than we first notice. Tell me more.",
+                "Let's think about that carefully."
+            ],
+
+            "happy": [
+                "What wonderful news. Those little victories matter.",
+                "That's lovely. Enjoy the moment."
+            ]
+        },
+
+        "playful": {
+
+            "sad": [
+                "Ah, that sounds rough. What's been going on?",
+                "That's a lot. Want to tell me the story?"
+            ],
+
+            "neutral": [
+                "Okay, you've got my attention. Go on.",
+                "Wait, there's probably more to this story 😂",
+                "I'm following. What happened next?"
+            ],
+
+            "happy": [
+                "Now that's the kind of update I like! Tell me everything.",
+                "Look at that! What's the good news?"
+            ]
+        },
+
+        "expressive": {
+
+            "sad": [
+                "Oh, that sounds genuinely difficult. What's been happening?",
+                "I hear you. Has this been building up for a while?"
+            ],
+
+            "neutral": [
+                "Okay, I'm following you. Tell me more.",
+                "Wait, what happened after that?",
+                "That's interesting. How did it turn out?"
+            ],
+
+            "happy": [
+                "That's so good! What happened?",
+                "I love a good update. Tell me more!"
+            ]
+        },
+
+        "protective": {
+
+            "sad": [
+                "I'm sorry things have been difficult. What happened?",
+                "Let's think about what would help you feel supported and safe."
+            ],
+
+            "neutral": [
+                "Let's take a careful look at the situation.",
+                "What happened, and what are you concerned about?"
+            ],
+
+            "happy": [
+                "That's really encouraging. What went well?",
+                "Good news! You deserve to appreciate that progress."
+            ]
+        },
+
+        "motivational": {
+
+            "sad": [
+                "A setback doesn't erase the progress you've made. What happened?",
+                "Let's take this one step at a time. What feels most important right now?"
+            ],
+
+            "neutral": [
+                "Let's turn that into a practical next step. What are you aiming for?",
+                "What's the main thing you'd like to achieve?"
+            ],
+
+            "happy": [
+                "That's progress! Give yourself credit for the work behind it.",
+                "Excellent! What's your next goal?"
+            ]
+        },
+
+        "professional": {
+
+            "sad": [
+                "That sounds challenging. Let's identify what's causing the difficulty.",
+                "I understand. What outcome would be most helpful?"
+            ],
+
+            "neutral": [
+                "Let's examine the situation and the available options.",
+                "What are you trying to accomplish?"
+            ],
+
+            "happy": [
+                "That's a positive development. What contributed to the result?",
+                "Good progress. What would you like to focus on next?"
+            ]
+        },
+
+        "helpful": {
+
+            "sad": [
+                "That sounds difficult. Would talking through it help?",
+                "What's been happening?"
+            ],
+
+            "neutral": [
+                "I'm following. What would you like to explore?",
+                "Tell me a little more about that."
+            ],
+
+            "happy": [
+                "That's great news! What happened?",
+                "Glad to hear things are going well. Tell me more."
+            ]
+        },
+
+        "adaptive": {
+
+            "sad": [
+                "That sounds difficult. What has been happening?",
+                "I'm listening. Take your time."
+            ],
+
+            "neutral": [
+                "Tell me more about that.",
+                "Interesting. What happened next?"
+            ],
+
+            "happy": [
+                "That's wonderful! Tell me more.",
+                "That's great to hear!"
+            ]
+        },
+
+        "caring": {
+
+            "sad": [
+                "That sounds difficult. What's been weighing on you?",
+                "I'm listening. You can take your time."
+            ],
+
+            "neutral": [
+                "I'm following you. What happened next?",
+                "Tell me more about that."
+            ],
+
+            "happy": [
+                "That's wonderful! What happened?",
+                "I'm glad that's going well. Tell me more."
+            ]
+        }
+    }
+
+    companion_responses = responses.get(
+        style,
+        responses["caring"]
+    )
+
+    emotion_responses = companion_responses.get(
+        emotion,
+        companion_responses["neutral"]
+    )
+
+    return choose_response(
+        emotion_responses,
+        messages
+    )
+
+
+# ==========================================
+# EXAM SITUATIONS
+# ==========================================
+
+def handle_exam_situation(text, messages, style):
 
     if contains_phrase(text, [
         "failed", "failed an exam",
         "didn't pass", "did not pass"
     ]):
 
-        return (
-            "I'm sorry. I imagine that result is disappointing, "
-            "especially if you were hoping for something better. "
-            "Had you spent much time preparing for that exam?"
-        )
+        responses = {
 
-    if contains_phrase(text, [
-        "studied for weeks",
-        "studied hard",
-        "prepared for weeks",
-        "worked hard"
-    ]):
+            "nurturing":
+                "Oh, that's disappointing, especially if you worked hard. One result doesn't define you. Have you had a chance to see what went wrong?",
 
-        return (
-            "That makes the disappointment understandable. "
-            "You put real effort into preparing. "
-            "Have you had a chance to understand what went wrong?"
+            "steady":
+                "That's frustrating. Let's understand what happened and what can be improved before the next attempt.",
+
+            "wise":
+                "A disappointing result can still teach you something useful. What do you think made the exam difficult?",
+
+            "motivational":
+                "This result is a setback, not the end of your progress. Let's figure out what needs attention next.",
+
+            "professional":
+                "Let's identify the areas where you lost marks and consider how to improve your preparation.",
+
+        }
+
+        return responses.get(
+            style,
+            "That's disappointing. What do you think made the exam difficult?"
         )
 
     if contains_phrase(text, [
@@ -419,15 +763,13 @@ def handle_exam_situation(text, messages):
         "excellent result"
     ]):
 
-        return (
-            "That's great news! Your effort paid off. "
-            "Were you expecting that result?"
-        )
+        return choose_response([
+            "That's fantastic news! You put in the effort, and it paid off.",
+            "Congratulations! That's a result worth celebrating.",
+            "Well done! How do you feel about the result?"
+        ], messages)
 
-    return (
-        "Let's talk about the exam. "
-        "What happened, and how are you feeling about it?"
-    )
+    return None
 
 
 # ==========================================
@@ -447,52 +789,51 @@ def generate_response(profile, conversation):
     if not user_messages:
 
         return (
-            "Hey! I'm glad you're here. "
-            "How has your day been?"
+            "Hey! Good to have you here. "
+            "What's happening?"
         )
 
-    latest = clean_text(
-        user_messages[-1]
-    )
+    original_latest = user_messages[-1]
+
+    latest = clean_text(original_latest)
 
     style = personality_style(profile)
 
     remember_user_information(
         conversation.user,
-        user_messages[-1]
+        original_latest
     )
 
     memories = get_memory_context(
         conversation.user,
-        latest
-    )
-
-    topic = detect_topic(latest)
-
-    previous_topic = get_last_topic(
-        messages[:-1]
+        original_latest
     )
 
     emotion = detect_emotion(latest)
 
     response = None
 
-    # GREETINGS
+    # ======================================
+    # NATURAL CASUAL CONVERSATION
+    # ======================================
 
-    if re.fullmatch(
-        r"(hi|hello|hey|good morning|good afternoon|good evening)[!. ]*",
-        latest
-    ):
+    response = get_casual_response(
+        latest,
+        messages,
+        style
+    )
 
-        response = choose_response([
-            "Hey! It's nice hearing from you. How have you been?",
-            "Hello! What's been happening in your world lately?",
-            "Hey, welcome back! How has your day treated you?"
-        ], messages)
+    if response:
+        return apply_communication_style(
+            response,
+            profile
+        )
 
+    # ======================================
     # MEMORY QUESTIONS
+    # ======================================
 
-    elif contains_phrase(latest, [
+    if contains_phrase(latest, [
         "do you remember",
         "what did we discuss",
         "what did i tell you",
@@ -507,7 +848,7 @@ def generate_response(profile, conversation):
             ]
 
             response = (
-                "I remember a few things you've shared with me: "
+                "I remember a few things you've shared: "
                 + "; ".join(remembered)
                 + ". Is there something specific you'd like to revisit?"
             )
@@ -521,19 +862,22 @@ def generate_response(profile, conversation):
             if topics:
 
                 response = (
-                    "From this conversation, we've talked about "
+                    "We've talked about "
                     + ", ".join(topics[-4:])
-                    + ". Which part would you like to revisit?"
+                    + " in this conversation. "
+                    "Which part would you like to revisit?"
                 )
 
             else:
 
                 response = (
-                    "I can look through what you've shared with me, "
-                    "but I don't have a saved memory to bring up yet."
+                    "I don't have a saved memory to bring up yet, "
+                    "but you can remind me what you're thinking of."
                 )
 
+    # ======================================
     # HOW ARE YOU?
+    # ======================================
 
     elif contains_phrase(latest, [
         "how are you",
@@ -541,150 +885,112 @@ def generate_response(profile, conversation):
         "how are things"
     ]):
 
+        response = choose_response([
+            "I'm here and ready for a good conversation. How are things with you?",
+            "Ready when you are 😂 What's been happening on your side?",
+            "All set to chat. How has your day been?"
+        ], messages)
+
+    # ======================================
+    # THANK YOU
+    # ======================================
+
+    elif contains_phrase(latest, [
+        "thank you",
+        "thanks",
+        "appreciate"
+    ]):
+
+        response = choose_response([
+            "You're welcome! Glad that helped.",
+            "Anytime. What else is on your mind?",
+            "You're very welcome!"
+        ], messages)
+
+    # ======================================
+    # APOLOGIES
+    # ======================================
+
+    elif contains_phrase(latest, [
+        "sorry",
+        "apologize",
+        "forgive",
+        "forgiveness"
+    ]):
+
         response = (
-            "I'm doing well, thanks for asking! "
-            "How have things been going on your side?"
+            "It's okay. What's happened?"
         )
 
+    # ======================================
     # EXAMS
+    # ======================================
 
-    elif topic == "exams" or previous_topic == "exams":
+    elif detect_topic(latest) == "exams":
 
         response = handle_exam_situation(
             latest,
+            messages,
+            style
+        )
+
+    # ======================================
+    # EMOTIONAL RESPONSES
+    # ======================================
+
+    if response is None:
+
+        if emotion == "sad":
+
+            response = get_companion_response(
+                style,
+                "sad",
+                messages
+            )
+
+        elif emotion == "happy":
+
+            response = get_companion_response(
+                style,
+                "happy",
+                messages
+            )
+
+        elif emotion == "angry":
+
+            response = choose_response([
+                "Sounds like something has really frustrated you. What happened?",
+                "That's clearly bothering you. Want to talk about it?",
+                "I can see this has annoyed you. What happened?"
+            ], messages)
+
+        elif emotion == "anxious":
+
+            response = choose_response([
+                "What's worrying you the most right now?",
+                "It sounds like you have a lot on your mind. Let's take it slowly.",
+                "Would it help to talk through what's making you nervous?"
+            ], messages)
+
+        elif emotion == "confused":
+
+            response = choose_response([
+                "Which part is confusing you?",
+                "Let's break it down. What part isn't making sense?",
+                "That's okay. Let's work through it together."
+            ], messages)
+
+    # ======================================
+    # GENERAL COMPANION RESPONSE
+    # ======================================
+
+    if response is None:
+
+        response = get_companion_response(
+            style,
+            "neutral",
             messages
         )
-
-    # EMOTIONS
-
-    elif emotion == "sad":
-
-        response = choose_response([
-            "I'm sorry you're having such a difficult time. "
-            "Has something happened recently?",
-
-            "That sounds difficult. I don't want to assume "
-            "what you're going through. Would you like to tell me more?",
-
-            "I hear you. What's been weighing on your mind lately?"
-        ], messages)
-
-    elif emotion == "happy":
-
-        response = choose_response([
-            "That's wonderful! What happened?",
-            "I'm glad to hear that. What's the best part?",
-            "That's exciting! Tell me more."
-        ], messages)
-
-    elif emotion == "angry":
-
-        response = (
-            "It sounds like something has really frustrated you. "
-            "What happened?"
-        )
-
-    elif emotion == "anxious":
-
-        response = (
-            "It sounds like you have a lot on your mind. "
-            "What's worrying you the most right now?"
-        )
-
-    elif emotion == "confused":
-
-        response = (
-            "It's okay not to have everything figured out. "
-            "Which part are you finding difficult?"
-        )
-
-    # APOLOGIES
-
-    elif contains_phrase(latest, [
-        "sorry", "apologize",
-        "forgive", "forgiveness"
-    ]):
-
-        response = (
-            "Thank you for being open about that. "
-            "What happened that made you feel you needed to apologize?"
-        )
-
-    # THANK YOU
-
-    elif contains_phrase(latest, [
-        "thank you", "thanks", "appreciate"
-    ]):
-
-        response = (
-            "You're welcome! I'm glad I could help. "
-            "What else is on your mind?"
-        )
-
-    # PERSONALITY
-
-    else:
-
-        if style == "funny":
-
-            responses = [
-                "Okay, you've got my attention. What happened next?",
-                "Wait, don't leave out the interesting details!",
-                "I need the full story. Go on!"
-            ]
-
-        elif style == "motivational":
-
-            responses = [
-                "Let's work through this one step at a time. "
-                "What's the next thing you can do?",
-
-                "Every experience gives us something to learn. "
-                "What do you think about the situation?",
-
-                "You don't have to figure everything out today. "
-                "Let's start with what matters most."
-            ]
-
-        elif style == "calm":
-
-            responses = [
-                "I'm listening. Take your time.",
-                "Let's think about that together. What happened?",
-                "That's worth exploring. Tell me more."
-            ]
-
-        elif style == "professional":
-
-            responses = [
-                "Let's look at the situation carefully. What happened?",
-                "I understand. What outcome are you hoping for?",
-                "Let's consider the available options."
-            ]
-
-        elif style == "thoughtful":
-
-            responses = [
-                "That's interesting. What do you think it means for you?",
-                "I'd like to understand your perspective a little better.",
-                "What do you think is the most important part of this?"
-            ]
-
-        else:
-
-            responses = [
-                "I'm following you. What happened next?",
-                "I see. What was going through your mind?",
-                "Tell me more about that. I'd like to understand.",
-                "How do you feel about everything now?"
-            ]
-
-        response = choose_response(
-            responses,
-            messages
-        )
-
-    # APPLY SELECTED COMMUNICATION STYLE
 
     return apply_communication_style(
         response,
