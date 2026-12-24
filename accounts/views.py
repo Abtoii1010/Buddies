@@ -1256,6 +1256,9 @@ def update_companion_settings(request):
 # =====================================================
 # CREATE CONVERSATION
 # =====================================================
+# =====================================================
+# CREATE COMPANION-SPECIFIC CONVERSATION
+# =====================================================
 
 @require_POST
 @csrf_protect
@@ -1266,22 +1269,42 @@ def create_conversation(request):
             "message": "Please log in first.",
         }, status=401)
 
-    conversation = Conversation.objects.create(
-        user=request.user
-    )
+    Profile.objects.get_or_create(user=request.user)
+
+    with transaction.atomic():
+        profile = Profile.objects.select_for_update().get(
+            user=request.user
+        )
+
+        refresh_profile(profile)
+        initialize_companions(profile)
+
+        if not profile.active_companion:
+            return JsonResponse({
+                "success": False,
+                "message": "Please select a companion first.",
+            }, status=400)
+
+        conversation = Conversation.objects.create(
+            user=request.user,
+            companion=profile.active_companion,
+        )
 
     return JsonResponse({
         "success": True,
         "conversation": {
             "id": conversation.id,
             "title": conversation.title,
+            "companion": conversation.companion,
             "createdAt": conversation.created_at.isoformat(),
         }
     }, status=201)
 
-
 # =====================================================
 # GET USER CONVERSATIONS + SEARCH
+# =====================================================
+# =====================================================
+# GET ACTIVE COMPANION CONVERSATIONS + SEARCH
 # =====================================================
 
 @require_GET
@@ -1292,10 +1315,30 @@ def get_conversations(request):
             "message": "Please log in first.",
         }, status=401)
 
+    Profile.objects.get_or_create(user=request.user)
+
+    with transaction.atomic():
+        profile = Profile.objects.select_for_update().get(
+            user=request.user
+        )
+
+        refresh_profile(profile)
+        initialize_companions(profile)
+
+        active_companion = profile.active_companion
+
+    if not active_companion:
+        return JsonResponse({
+            "success": True,
+            "activeCompanion": "",
+            "conversations": [],
+        })
+
     search = request.GET.get("search", "").strip()
 
     conversations = Conversation.objects.filter(
-        user=request.user
+        user=request.user,
+        companion=active_companion,
     )
 
     if search:
@@ -1322,6 +1365,7 @@ def get_conversations(request):
         results.append({
             "id": conversation.id,
             "title": conversation.title,
+            "companion": conversation.companion,
             "createdAt": conversation.created_at.isoformat(),
             "updatedAt": conversation.updated_at.isoformat(),
             "preview": preview,
@@ -1329,9 +1373,13 @@ def get_conversations(request):
 
     return JsonResponse({
         "success": True,
+        "activeCompanion": active_companion,
         "conversations": results,
     })
 
+# =====================================================
+# SEND MESSAGE + IMAGE UPLOAD
+# =====================================================
 
 # =====================================================
 # SEND MESSAGE + IMAGE UPLOAD
@@ -1351,6 +1399,7 @@ def send_message(request, conversation_id):
     user_message = None
     assistant_message = None
     usage_reserved = False
+    conversation = None
 
     try:
         # ACCEPT JSON OR MULTIPART FORM DATA
@@ -1360,6 +1409,7 @@ def send_message(request, conversation_id):
         ):
             content = request.POST.get("content", "")
             uploaded_image = request.FILES.get("image")
+
         else:
             data = load_json(request)
 
@@ -1398,23 +1448,20 @@ def send_message(request, conversation_id):
         if uploaded_image:
             try:
                 image_format = validate_image(uploaded_image)
+
             except ValueError as error:
                 return JsonResponse({
                     "success": False,
                     "message": str(error),
                 }, status=400)
 
-        # VERIFY CONVERSATION OWNERSHIP
+        # VERIFY ACTIVE COMPANION + CONVERSATION OWNERSHIP
+        # RESERVE DAILY MESSAGE QUOTA
 
-        conversation = get_object_or_404(
-            Conversation,
-            id=conversation_id,
-            user=request.user
-        )
-
-        # RESERVE ONE MESSAGE FROM DAILY QUOTA
+        Profile.objects.get_or_create(user=request.user)
 
         with transaction.atomic():
+
             profile = Profile.objects.select_for_update().get(
                 user=request.user
             )
@@ -1427,6 +1474,21 @@ def send_message(request, conversation_id):
                     "success": False,
                     "message": "Please select a companion first.",
                 }, status=400)
+
+            conversation = Conversation.objects.filter(
+                id=conversation_id,
+                user=request.user,
+                companion=profile.active_companion,
+            ).first()
+
+            if conversation is None:
+                return JsonResponse({
+                    "success": False,
+                    "message": (
+                        "This conversation does not belong "
+                        "to your active companion."
+                    ),
+                }, status=404)
 
             plan_details = get_plan_details(profile)
             daily_limit = plan_details["messages"]
@@ -1475,6 +1537,7 @@ def send_message(request, conversation_id):
 
         if uploaded_image and content:
             message_type = "mixed"
+
         elif uploaded_image:
             message_type = "image"
 
@@ -1492,19 +1555,26 @@ def send_message(request, conversation_id):
         # GENERATE COMPANION RESPONSE
 
         if uploaded_image and not content:
+
             companion_text = (
                 "I've received your image and saved it successfully. "
                 "Image understanding is not enabled yet, but your "
                 "image is available in this conversation."
             )
+
         else:
+
             if settings.ANTHROPIC_API_KEY:
+
                 ai_result = generate_ai_response(
                     profile,
                     conversation
                 )
+
                 companion_text = ai_result["text"]
+
             else:
+
                 companion_text = generate_response(
                     profile,
                     conversation
@@ -1533,6 +1603,8 @@ def send_message(request, conversation_id):
             message_type="text",
         )
 
+        # UPDATE CONVERSATION TITLE
+
         if conversation.title == "New Conversation":
             conversation.title = (
                 content[:50] if content else "Image conversation"
@@ -1550,6 +1622,7 @@ def send_message(request, conversation_id):
                     uploaded_public_id,
                     image_format
                 )
+
             except Exception as error:
                 print("IMAGE URL ERROR:", error)
 
@@ -1595,6 +1668,7 @@ def send_message(request, conversation_id):
         }, status=201)
 
     except Exception as error:
+
         print("CHAT ERROR:", error)
 
         # REMOVE PARTIALLY CREATED DATABASE MESSAGES
@@ -1605,6 +1679,7 @@ def send_message(request, conversation_id):
 
             if user_message:
                 user_message.delete()
+
         except Exception as cleanup_error:
             print("MESSAGE CLEANUP ERROR:", cleanup_error)
 
@@ -1613,14 +1688,17 @@ def send_message(request, conversation_id):
         if uploaded_public_id:
             try:
                 delete_chat_image(uploaded_public_id)
+
             except Exception as cleanup_error:
                 print("IMAGE CLEANUP ERROR:", cleanup_error)
 
         # REFUND RESERVED MESSAGE
 
         if usage_reserved:
+
             try:
                 with transaction.atomic():
+
                     locked_profile = Profile.objects.select_for_update().get(
                         user=request.user
                     )
@@ -1648,6 +1726,9 @@ def send_message(request, conversation_id):
 # =====================================================
 # GET CONVERSATION MESSAGES + IMAGE URLS
 # =====================================================
+# =====================================================
+# GET ACTIVE COMPANION MESSAGES + IMAGE URLS
+# =====================================================
 
 @require_GET
 def get_messages(request, conversation_id):
@@ -1657,10 +1738,29 @@ def get_messages(request, conversation_id):
             "message": "Please log in first.",
         }, status=401)
 
+    Profile.objects.get_or_create(user=request.user)
+
+    with transaction.atomic():
+        profile = Profile.objects.select_for_update().get(
+            user=request.user
+        )
+
+        refresh_profile(profile)
+        initialize_companions(profile)
+
+        active_companion = profile.active_companion
+
+    if not active_companion:
+        return JsonResponse({
+            "success": False,
+            "message": "Please select a companion first.",
+        }, status=400)
+
     conversation = get_object_or_404(
         Conversation,
         id=conversation_id,
-        user=request.user
+        user=request.user,
+        companion=active_companion,
     )
 
     messages = conversation.messages.all().order_by("created_at")
@@ -1668,14 +1768,17 @@ def get_messages(request, conversation_id):
     results = []
 
     for message in messages:
+
         image_url = None
 
         if message.image_public_id and message.image_format:
+
             try:
                 image_url = get_secure_image_url(
                     message.image_public_id,
                     message.image_format
                 )
+
             except Exception as error:
                 print("IMAGE HISTORY ERROR:", error)
 
@@ -1690,6 +1793,7 @@ def get_messages(request, conversation_id):
 
     return JsonResponse({
         "success": True,
+        "companion": active_companion,
         "messages": results,
     })
 

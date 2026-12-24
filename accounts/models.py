@@ -162,6 +162,9 @@ class Profile(models.Model):
 # ==========================================
 # CONVERSATIONS
 # ==========================================
+# ==========================================
+# CONVERSATIONS
+# ==========================================
 
 class Conversation(models.Model):
 
@@ -169,6 +172,15 @@ class Conversation(models.Model):
         User,
         on_delete=models.CASCADE,
         related_name="conversations"
+    )
+
+    # Identifies which companion owns this conversation.
+    # Store the companion type, not its customizable display name.
+    companion = models.CharField(
+        max_length=100,
+        blank=True,
+        default="",
+        db_index=True
     )
 
     title = models.CharField(
@@ -180,12 +192,15 @@ class Conversation(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     def __str__(self):
-        return f"{self.user.email} - {self.title}"
+        return (
+            f"{self.user.email} - "
+            f"{self.companion} - "
+            f"{self.title}"
+        )
 
     class Meta:
         ordering = ["-updated_at"]
-
-
+        
 # ==========================================
 # MESSAGES
 # ==========================================

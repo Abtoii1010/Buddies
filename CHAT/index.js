@@ -1,8 +1,13 @@
-// =====================================================
-// BUDDIES CHAT - COMPLETE CHAT + IMAGE UPLOAD SYSTEM
-// =====================================================
+// ```javascript
+// // =====================================================
+// // BUDDIES CHAT - COMPANION-SPECIFIC CHAT + IMAGE UPLOAD
+// // =====================================================
 
-const API_URL = "https://buddies-6c8q.onrender.com/api/accounts/";
+const API_URL =
+  window.location.hostname === "127.0.0.1" ||
+  window.location.hostname === "localhost"
+    ? "http://127.0.0.1:8000/api/accounts/"
+    : "https://buddies-6c8q.onrender.com/api/accounts/";
 
 let currentUser = null;
 let activeConversationId = null;
@@ -30,6 +35,22 @@ const imagePreviewContainer = document.getElementById("imagePreviewContainer");
 const imageFileName = document.getElementById("imageFileName");
 const imageFileSize = document.getElementById("imageFileSize");
 const imageUploadError = document.getElementById("imageUploadError");
+
+// =====================================================
+// COMPANION-SPECIFIC STORAGE KEY
+// =====================================================
+
+function getActiveConversationStorageKey() {
+  if (!currentUser || !currentUser.activeCompanion) {
+    throw new Error("Active companion is not available.");
+  }
+
+  return (
+    `buddiesActiveConversation_` +
+    `${currentUser.id}_` +
+    `${encodeURIComponent(currentUser.activeCompanion)}`
+  );
+}
 
 // =====================================================
 // API REQUEST HELPER
@@ -96,23 +117,14 @@ function displayCompanion(user) {
 
   const companionImages = {
     "male friend": "../SIGN  UP 3/Img/male-friend.jpg",
-
     "female friend": "../SIGN  UP 3/Img/female-friend.jpg",
-
     "mother figure": "../SIGN  UP 3/Img/mother.jpg",
-
     "father figure": "../SIGN  UP 3/Img/father.jpg",
-
     guardian: "../SIGN  UP 3/Img/guardian.png",
-
     grandparent: "../SIGN  UP 3/Img/grandparent.jpg",
-
     "financial coach": "../SIGN  UP 3/Img/financial.jpg",
-
     motivator: "../SIGN  UP 3/Img/motivator.jpg",
-
     "ai assistant": "../SIGN  UP 3/Img/ai-robot.png",
-
     "custom ai": "../SIGN  UP 3/Img/custom-ai.png",
   };
 
@@ -170,11 +182,8 @@ function updateMessageUsage(usage) {
   currentUser.messagesUsed = used;
 
   const remainingElement = document.getElementById("messagesRemaining");
-
   const limitElement = document.getElementById("dailyMessageLimit");
-
   const usageElement = document.getElementById("messageUsage");
-
   const progressElement = document.getElementById("messageProgress");
 
   if (remainingElement) {
@@ -208,7 +217,6 @@ function showImageError(message) {
   }
 
   imageUploadError.textContent = message;
-
   imageUploadError.classList.add("active");
 }
 
@@ -218,7 +226,6 @@ function clearImageError() {
   }
 
   imageUploadError.textContent = "";
-
   imageUploadError.classList.remove("active");
 }
 
@@ -243,7 +250,6 @@ function clearSelectedImage() {
 
   if (previewObjectURL) {
     URL.revokeObjectURL(previewObjectURL);
-
     previewObjectURL = null;
   }
 
@@ -283,7 +289,6 @@ function selectImage(file) {
     showImageError("Only JPEG, PNG and WebP images are supported.");
 
     imageInput.value = "";
-
     return;
   }
 
@@ -293,7 +298,6 @@ function selectImage(file) {
     showImageError("Your image must be 5 MB or smaller.");
 
     imageInput.value = "";
-
     return;
   }
 
@@ -306,7 +310,6 @@ function selectImage(file) {
   imagePreview.src = previewObjectURL;
 
   imageFileName.textContent = file.name;
-
   imageFileSize.textContent = formatFileSize(file.size);
 
   imagePreviewContainer.classList.add("active");
@@ -387,30 +390,32 @@ function addMessage(messageData) {
     const image = document.createElement("img");
 
     image.src = messageData.imageUrl;
-
     image.alt = "Uploaded chat image";
-
     image.loading = "lazy";
 
     image.style.maxWidth = "100%";
-
     image.style.width = "auto";
-
     image.style.maxHeight = "320px";
-
     image.style.height = "auto";
-
     image.style.objectFit = "contain";
-
     image.style.borderRadius = "12px";
-
     image.style.marginTop = "8px";
-
     image.style.display = "block";
 
     image.onerror = () => {
       imageWrapper.textContent =
-        "This image is temporarily unavailable. Try refreshing the conversation.";
+        "This image is temporarily unavailable. " +
+        "Try refreshing the conversation.";
+
+      if (String(messageData.imageUrl).startsWith("blob:")) {
+        URL.revokeObjectURL(messageData.imageUrl);
+      }
+    };
+
+    image.onload = () => {
+      if (String(messageData.imageUrl).startsWith("blob:")) {
+        URL.revokeObjectURL(messageData.imageUrl);
+      }
     };
 
     imageWrapper.appendChild(image);
@@ -454,13 +459,17 @@ async function loadUser() {
 
   currentUser = result.user;
 
+  if (!currentUser.activeCompanion) {
+    throw new Error(
+      "No active companion was found. Please select a companion.",
+    );
+  }
+
   displayCompanion(currentUser);
 
   updateMessageUsage({
     messagesUsed: currentUser.messagesUsed,
-
     dailyLimit: currentUser.dailyMessageLimit,
-
     messagesRemaining: currentUser.messagesRemaining,
   });
 
@@ -481,12 +490,18 @@ async function createNewConversation() {
     body: JSON.stringify({}),
   });
 
+  if (result.conversation.companion !== currentUser.activeCompanion) {
+    throw new Error("The conversation was created for a different companion.");
+  }
+
   activeConversationId = result.conversation.id;
 
   localStorage.setItem(
-    `buddiesActiveConversation_${currentUser.id}`,
+    getActiveConversationStorageKey(),
     String(activeConversationId),
   );
+
+  return result.conversation;
 }
 
 // =====================================================
@@ -498,7 +513,13 @@ async function loadConversations() {
 
   const conversations = result.conversations || [];
 
-  const storageKey = `buddiesActiveConversation_${currentUser.id}`;
+  const activeCompanion = currentUser.activeCompanion;
+
+  if (result.activeCompanion !== activeCompanion) {
+    throw new Error("Your active companion changed. Please reload the chat.");
+  }
+
+  const storageKey = getActiveConversationStorageKey();
 
   const savedId = localStorage.getItem(storageKey);
 
@@ -516,13 +537,23 @@ async function loadConversations() {
   } else {
     let active = null;
 
+    // CHECK REQUESTED CONVERSATION
+
     if (requestedId) {
       active = conversations.find(
-        (conversation) => String(conversation.id) === requestedId,
+        (conversation) =>
+          String(conversation.id) === requestedId &&
+          conversation.companion === activeCompanion,
       );
-    } else if (savedId) {
+    }
+
+    // CHECK SAVED CONVERSATION
+
+    if (!active && savedId) {
       active = conversations.find(
-        (conversation) => String(conversation.id) === savedId,
+        (conversation) =>
+          String(conversation.id) === savedId &&
+          conversation.companion === activeCompanion,
       );
     }
 
@@ -543,9 +574,17 @@ async function loadConversations() {
 // =====================================================
 
 async function loadMessages() {
+  if (!activeConversationId) {
+    throw new Error("No active conversation was selected.");
+  }
+
   const result = await apiRequest(
     `conversations/${activeConversationId}/messages/`,
   );
+
+  if (result.companion && result.companion !== currentUser.activeCompanion) {
+    throw new Error("This conversation belongs to a different companion.");
+  }
 
   const messages = result.messages || [];
 
@@ -563,7 +602,6 @@ async function loadMessages() {
     const image = document.createElement("img");
 
     image.id = "welcomeImage";
-
     image.alt = "Companion";
 
     avatar.appendChild(image);
@@ -571,7 +609,6 @@ async function loadMessages() {
     const heading = document.createElement("h2");
 
     heading.id = "welcomeName";
-
     heading.textContent = "Hello!";
 
     const paragraph = document.createElement("p");
@@ -579,9 +616,7 @@ async function loadMessages() {
     paragraph.textContent = "I'm glad you're here. What's on your mind today?";
 
     welcome.appendChild(avatar);
-
     welcome.appendChild(heading);
-
     welcome.appendChild(paragraph);
 
     messagesContainer.appendChild(welcome);
@@ -609,21 +644,19 @@ async function sendMessage(event) {
 
   const content = messageInput.value.trim();
 
-  // ALLOW IMAGE-ONLY MESSAGES
-
   if (!content && !selectedImage) {
     return;
   }
 
   if (!activeConversationId) {
     alert("Please wait for your conversation to load.");
-
     return;
   }
 
   if (currentUser && Number(currentUser.messagesRemaining) <= 0) {
     alert(
-      "You've reached your daily message limit. Your allowance resets tomorrow.",
+      "You've reached your daily message limit. " +
+        "Your allowance resets tomorrow.",
     );
 
     return;
@@ -633,32 +666,51 @@ async function sendMessage(event) {
 
   sendBtn.disabled = true;
 
-  attachImageBtn.disabled = true;
+  if (attachImageBtn) {
+    attachImageBtn.disabled = true;
+  }
+
+  const imageToSend = selectedImage;
 
   let typing = null;
 
   try {
-    // CREATE REQUEST BODY
+    // PREPARE REQUEST BODY
 
     let body;
 
-    if (selectedImage) {
+    if (imageToSend) {
       body = new FormData();
 
       body.append("content", content);
-
-      body.append("image", selectedImage);
+      body.append("image", imageToSend);
     } else {
       body = JSON.stringify({
-        content: content,
+        content,
       });
     }
 
-    // SHOW TYPING INDICATOR WHILE REQUEST IS PROCESSING
+    // DISPLAY USER MESSAGE IMMEDIATELY
+
+    const localImageUrl = imageToSend ? URL.createObjectURL(imageToSend) : null;
+
+    addMessage({
+      role: "user",
+      content: content,
+      imageUrl: localImageUrl,
+    });
+
+    // CLEAR INPUT
+
+    messageInput.value = "";
+
+    clearSelectedImage();
+
+    // SHOW TYPING INDICATOR
 
     typing = showTypingIndicator();
 
-    // SEND REQUEST
+    // SEND REQUEST TO BACKEND
 
     const result = await apiRequest(
       `conversations/${activeConversationId}/send/`,
@@ -672,7 +724,6 @@ async function sendMessage(event) {
 
     if (typing) {
       typing.remove();
-
       typing = null;
     }
 
@@ -680,17 +731,7 @@ async function sendMessage(event) {
 
     updateMessageUsage(result.usage);
 
-    // DISPLAY USER MESSAGE INCLUDING IMAGE
-
-    addMessage(result.user_message);
-
-    // CLEAR INPUT
-
-    messageInput.value = "";
-
-    clearSelectedImage();
-
-    // DISPLAY COMPANION RESPONSE
+    // DISPLAY CLAUDE RESPONSE
 
     addMessage(result.assistant_message);
   } catch (error) {
@@ -705,22 +746,32 @@ async function sendMessage(event) {
 
       updateMessageUsage({
         messagesUsed: error.data.dailyLimit,
-
         dailyLimit: error.data.dailyLimit,
-
         messagesRemaining: 0,
       });
     }
 
     alert(error.message);
+
+    // RESTORE SERVER CONVERSATION STATE
+
+    try {
+      await loadMessages();
+    } catch (reloadError) {
+      console.error("Could not reload messages:", reloadError);
+    }
   } finally {
     isSending = false;
 
     sendBtn.disabled = false;
 
-    attachImageBtn.disabled = false;
+    if (attachImageBtn) {
+      attachImageBtn.disabled = false;
+    }
 
-    messageInput.focus();
+    if (messageInput) {
+      messageInput.focus();
+    }
   }
 }
 
@@ -752,13 +803,13 @@ async function startChat() {
 
     await loadUser();
 
-    // LOAD CONVERSATIONS
+    // LOAD ACTIVE COMPANION CONVERSATIONS
 
     await loadConversations();
   } catch (error) {
     console.error("Chat initialization error:", error);
 
-    alert("Could not load your chat. Please log in again.");
+    alert(error.message || "Could not load your chat. Please log in again.");
   }
 }
 
@@ -787,3 +838,4 @@ document.getElementById("moreBtn")?.addEventListener("click", () => {
 // =====================================================
 
 startChat();
+// ```
