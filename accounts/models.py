@@ -2,6 +2,7 @@ from django.db import models
 from django.contrib.auth.models import User
 from django.utils import timezone
 from django.core.validators import MinValueValidator
+from decimal import Decimal
 
 
 # ==========================================
@@ -37,10 +38,7 @@ class Profile(models.Model):
 
     # COMPANION SETTINGS
 
-    selected_companions = models.JSONField(
-        default=list,
-        blank=True
-    )
+    selected_companions = models.JSONField(default=list, blank=True)
 
     active_companion = models.CharField(
         max_length=100,
@@ -48,42 +46,20 @@ class Profile(models.Model):
         default=""
     )
 
-    companion_settings = models.JSONField(
-        default=dict,
-        blank=True
-    )
+    companion_settings = models.JSONField(default=dict, blank=True)
 
     # COMPANION REPLACEMENT TRACKING
 
-    companion_replacements_used = models.PositiveIntegerField(
-        default=0
-    )
+    companion_replacements_used = models.PositiveIntegerField(default=0)
 
-    companion_replacement_month = models.DateField(
-        null=True,
-        blank=True
-    )
+    companion_replacement_month = models.DateField(null=True, blank=True)
 
     # LEGACY COMPANION SETTINGS
 
-    companion_name = models.CharField(
-        max_length=100,
-        blank=True
-    )
-
-    companion_personality = models.JSONField(
-        default=list,
-        blank=True
-    )
-
-    communication_style = models.CharField(
-        max_length=100,
-        blank=True
-    )
-
-    custom_instructions = models.TextField(
-        blank=True
-    )
+    companion_name = models.CharField(max_length=100, blank=True)
+    companion_personality = models.JSONField(default=list, blank=True)
+    communication_style = models.CharField(max_length=100, blank=True)
+    custom_instructions = models.TextField(blank=True)
 
     # SUBSCRIPTION
 
@@ -109,6 +85,29 @@ class Profile(models.Model):
         blank=True
     )
 
+    # BILLING INFORMATION
+
+    subscription_currency = models.CharField(
+        max_length=10,
+        blank=True,
+        default=""
+    )
+
+    subscription_amount = models.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        default=Decimal("0.00")
+    )
+
+    # CANCELLATION INFORMATION
+
+    cancel_at_period_end = models.BooleanField(default=False)
+
+    subscription_cancelled_at = models.DateTimeField(
+        null=True,
+        blank=True
+    )
+
     # PAYSTACK REFERENCES
 
     paystack_customer_code = models.CharField(
@@ -129,39 +128,32 @@ class Profile(models.Model):
         default=""
     )
 
+    paystack_plan_code = models.CharField(
+        max_length=150,
+        blank=True,
+        default=""
+    )
+
     # DAILY MESSAGE USAGE
 
-    messages_used = models.PositiveIntegerField(
-        default=0
-    )
+    messages_used = models.PositiveIntegerField(default=0)
 
-    usage_date = models.DateField(
-        default=timezone.localdate
-    )
+    usage_date = models.DateField(default=timezone.localdate)
 
     # MONTHLY VOICE USAGE
 
-    voice_minutes_used = models.PositiveIntegerField(
-        default=0
-    )
+    voice_minutes_used = models.PositiveIntegerField(default=0)
 
-    voice_usage_month = models.DateField(
-        default=timezone.localdate
-    )
+    voice_usage_month = models.DateField(default=timezone.localdate)
 
     # ACCOUNT CREATION
 
-    created_at = models.DateTimeField(
-        auto_now_add=True
-    )
+    created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
         return f"{self.user.email}'s Profile"
 
 
-# ==========================================
-# CONVERSATIONS
-# ==========================================
 # ==========================================
 # CONVERSATIONS
 # ==========================================
@@ -174,8 +166,6 @@ class Conversation(models.Model):
         related_name="conversations"
     )
 
-    # Identifies which companion owns this conversation.
-    # Store the companion type, not its customizable display name.
     companion = models.CharField(
         max_length=100,
         blank=True,
@@ -200,7 +190,8 @@ class Conversation(models.Model):
 
     class Meta:
         ordering = ["-updated_at"]
-        
+
+
 # ==========================================
 # MESSAGES
 # ==========================================
@@ -229,17 +220,7 @@ class Message(models.Model):
         choices=ROLE_CHOICES
     )
 
-    # Text content.
-    # Blank is allowed for image-only messages.
-
-    content = models.TextField(
-        blank=True,
-        default=""
-    )
-
-    # IMAGE INFORMATION
-    # Images themselves are stored in Cloudinary.
-    # Only their identifiers and metadata are stored here.
+    content = models.TextField(blank=True, default="")
 
     image_public_id = models.CharField(
         max_length=255,
@@ -356,10 +337,34 @@ class SubscriptionPayment(models.Model):
         unique=True
     )
 
+    paystack_transaction_id = models.CharField(
+        max_length=100,
+        blank=True,
+        default=""
+    )
+
     paystack_subscription_code = models.CharField(
         max_length=150,
         blank=True,
         default=""
+    )
+
+    description = models.CharField(
+        max_length=255,
+        blank=True,
+        default=""
+    )
+
+    # BILLING PERIOD
+
+    billing_period_start = models.DateTimeField(
+        null=True,
+        blank=True
+    )
+
+    billing_period_end = models.DateTimeField(
+        null=True,
+        blank=True
     )
 
     status = models.CharField(
@@ -373,3 +378,31 @@ class SubscriptionPayment(models.Model):
 
     def __str__(self):
         return f"{self.user.email} - {self.plan} - {self.status}"
+
+
+# ==========================================
+# PAYSTACK WEBHOOK EVENT TRACKING
+# ==========================================
+
+class PaystackWebhookEvent(models.Model):
+
+    event_key = models.CharField(
+        max_length=255,
+        unique=True
+    )
+
+    event_type = models.CharField(
+        max_length=100
+    )
+
+    processed = models.BooleanField(default=False)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    processed_at = models.DateTimeField(
+        null=True,
+        blank=True
+    )
+
+    def __str__(self):
+        return f"{self.event_type} - {self.event_key}"
