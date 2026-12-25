@@ -8,6 +8,7 @@ const API_URL = "https://buddies-6c8q.onrender.com/api/accounts/";
 let currentUser = null;
 let companionModalMode = "add";
 let companionBeingReplaced = null;
+let csrfToken = null;
 
 // ==========================================
 // COMPANION IMAGES
@@ -26,7 +27,8 @@ const companionImages = {
   "Custom AI": "custom-ai.png",
 };
 
-const IMAGE_PATH = "../SIGN  UP 3/Img/";
+// Corrected folder path
+const IMAGE_PATH = "../SIGN UP 3/Img/";
 
 // ==========================================
 // HTML ELEMENTS
@@ -47,11 +49,8 @@ const replacementCount = document.getElementById("replacementCount");
 const companionPlanNotice = document.getElementById("companionPlanNotice");
 
 const addCompanionBtn = document.getElementById("addCompanionBtn");
-
 const addCompanionModal = document.getElementById("addCompanionModal");
-
 const newCompanionSelect = document.getElementById("newCompanionSelect");
-
 const confirmAddCompanion = document.getElementById("confirmAddCompanion");
 
 const customizeCompanionModal = document.getElementById(
@@ -63,11 +62,8 @@ const customizeCompanionType = document.getElementById(
 );
 
 const customCompanionName = document.getElementById("customCompanionName");
-
 const customPersonality = document.getElementById("customPersonality");
-
 const customCommunication = document.getElementById("customCommunication");
-
 const customInstructions = document.getElementById("customInstructions");
 
 const saveCompanionCustomization = document.getElementById(
@@ -93,11 +89,8 @@ function escapeHTML(value) {
 }
 
 // ==========================================
-// ==========================================
 // CSRF TOKEN
 // ==========================================
-
-let csrfToken = null;
 
 async function ensureCSRFToken() {
   try {
@@ -114,37 +107,32 @@ async function ensureCSRFToken() {
     const result = await response.json();
 
     if (!result.success || !result.csrfToken) {
-      throw new Error("Server did not provide a CSRF token.");
+      throw new Error("The server did not provide a CSRF token.");
     }
 
     csrfToken = result.csrfToken;
 
-    console.log("CSRF TOKEN OBTAINED SUCCESSFULLY");
-
     return csrfToken;
   } catch (error) {
-    console.error("CSRF TOKEN ERROR:", error);
-
+    console.error("CSRF ERROR:", error);
     throw new Error("Could not obtain security token. Please refresh.");
   }
 }
+
 // ==========================================
 // API REQUESTS
 // ==========================================
 
 async function apiPost(endpoint, payload) {
-  const csrfToken = await ensureCSRFToken();
+  const token = await ensureCSRFToken();
 
   const response = await fetch(`${API_URL}${endpoint}`, {
     method: "POST",
-
     credentials: "include",
-
     headers: {
       "Content-Type": "application/json",
-      "X-CSRFToken": csrfToken,
+      "X-CSRFToken": token,
     },
-
     body: JSON.stringify(payload),
   });
 
@@ -174,17 +162,14 @@ function updatePlanUI(user) {
     premium: "PREMIUM PLAN",
   };
 
-  const plan = user.plan || "free";
-
+  const plan = String(user.plan || "free").toLowerCase();
   const planName = planNames[plan] || "FREE PLAN";
 
   document.querySelectorAll(".plan-badge").forEach((badge) => {
     badge.textContent = planName;
   });
 
-  const sidebarPlan =
-    document.getElementById("sidebarPlan") ||
-    document.querySelector(".sidebar-bottom p");
+  const sidebarPlan = document.getElementById("sidebarPlan");
 
   if (sidebarPlan) {
     sidebarPlan.textContent = planName;
@@ -199,20 +184,17 @@ function updatePlanUI(user) {
 
 function updateMessageUsage(user) {
   const usageContainer = document.getElementById("usageContainer");
-
   const usageText = document.getElementById("messageUsage");
-
   const usageBar = document.getElementById("usageBar");
 
-  if (!usageContainer || !usageText || !usageBar) {
-    console.error("Message usage HTML elements not found.");
-    return;
-  }
+  if (!usageContainer || !usageText || !usageBar) return;
 
   const hasUsageData =
-    Object.prototype.hasOwnProperty.call(user, "messagesUsed") &&
-    Object.prototype.hasOwnProperty.call(user, "dailyMessageLimit") &&
-    Object.prototype.hasOwnProperty.call(user, "messagesRemaining");
+    user.messagesUsed !== undefined &&
+    user.dailyMessageLimit !== undefined &&
+    user.messagesRemaining !== undefined;
+
+  usageContainer.style.display = "block";
 
   if (!hasUsageData) {
     usageText.textContent = "Unable to load message allowance.";
@@ -221,9 +203,7 @@ function updateMessageUsage(user) {
   }
 
   const messagesUsed = Number(user.messagesUsed);
-
   const dailyLimit = Number(user.dailyMessageLimit);
-
   const messagesRemaining = Number(user.messagesRemaining);
 
   if (
@@ -234,7 +214,7 @@ function updateMessageUsage(user) {
     dailyLimit < 0 ||
     messagesRemaining < 0
   ) {
-    usageText.textContent = "Invalid message allowance.";
+    usageText.textContent = "Unable to display message allowance.";
     usageBar.style.width = "0%";
     return;
   }
@@ -246,10 +226,7 @@ function updateMessageUsage(user) {
 
   usageBar.style.width = `${percentage}%`;
 
-  usageContainer.style.display = "block";
-
   sessionStorage.setItem("messagesRemaining", String(messagesRemaining));
-
   sessionStorage.setItem("dailyMessageLimit", String(dailyLimit));
 }
 
@@ -272,20 +249,7 @@ function getCompanionSettings(user, companion) {
 
 function getCompanionDisplayName(user, companion) {
   const settings = getCompanionSettings(user, companion);
-
   return settings.name || companion;
-}
-
-function getPersonalityText(user, companion) {
-  const settings = getCompanionSettings(user, companion);
-
-  const personality = Array.isArray(settings.personality)
-    ? settings.personality
-    : [];
-
-  return personality.length
-    ? personality.join(", ")
-    : "Personality not customized yet.";
 }
 
 // ==========================================
@@ -294,13 +258,11 @@ function getPersonalityText(user, companion) {
 
 function saveCompanionSession(user) {
   const selected = user.selectedCompanions || [];
-
   const active = user.activeCompanion || selected[0] || "";
 
   const settings = getCompanionSettings(user, active);
 
   sessionStorage.setItem("selectedCompanions", JSON.stringify(selected));
-
   sessionStorage.setItem("activeCompanion", active);
 
   sessionStorage.setItem("companionCustomName", settings.name || active);
@@ -329,7 +291,6 @@ function saveCompanionSession(user) {
 
 function renderActiveCompanion(user) {
   const selected = user.selectedCompanions || [];
-
   const active = user.activeCompanion || selected[0] || null;
 
   if (!active) {
@@ -347,6 +308,7 @@ function renderActiveCompanion(user) {
 
     if (characterImage) {
       characterImage.style.display = "none";
+      characterImage.removeAttribute("src");
     }
 
     return;
@@ -354,10 +316,8 @@ function renderActiveCompanion(user) {
 
   const settings = getCompanionSettings(user, active);
 
-  const name = settings.name || active;
-
   if (companionNameElement) {
-    companionNameElement.textContent = name;
+    companionNameElement.textContent = settings.name || active;
   }
 
   if (companionTypeElement) {
@@ -370,7 +330,7 @@ function renderActiveCompanion(user) {
       : [];
 
     personalityElement.textContent = personality.length
-      ? "Personality: " + personality.join(", ")
+      ? `Personality: ${personality.join(", ")}`
       : "Your companion is ready to connect with you.";
   }
 
@@ -379,6 +339,7 @@ function renderActiveCompanion(user) {
 
     if (image) {
       characterImage.src = IMAGE_PATH + image;
+      characterImage.alt = settings.name || active;
       characterImage.style.display = "block";
 
       characterImage.onerror = function () {
@@ -396,10 +357,15 @@ function renderActiveCompanion(user) {
 
 function renderCompanionPlanInfo(user) {
   const selected = user.selectedCompanions || [];
+  const plan = String(user.plan || "free").toLowerCase();
 
-  const plan = user.plan || "free";
+  const defaultLimits = {
+    free: 1,
+    standard: 3,
+    premium: 10,
+  };
 
-  const limit = Number(user.companionLimit ?? 1);
+  const limit = Number(user.companionLimit ?? defaultLimits[plan] ?? 1);
 
   if (companionCount) {
     companionCount.textContent = `${selected.length} / ${limit}`;
@@ -408,45 +374,48 @@ function renderCompanionPlanInfo(user) {
   if (replacementCount) {
     if (user.unlimitedReplacements) {
       replacementCount.textContent = "Unlimited";
-    } else if (Number(user.replacementLimit || 0) === 0) {
-      replacementCount.textContent = "Not included";
     } else {
-      replacementCount.textContent = `${user.replacementsRemaining} of ${user.replacementLimit} left`;
+      const replacementLimit = Number(user.replacementLimit || 0);
+      const remaining = Number(user.replacementsRemaining || 0);
+
+      if (replacementLimit === 0) {
+        replacementCount.textContent = "Not included";
+      } else {
+        replacementCount.textContent = `${remaining} of ${replacementLimit} left`;
+      }
     }
   }
 
   if (companionPlanNotice) {
     companionPlanNotice.style.display = plan === "premium" ? "none" : "flex";
 
-    const noticeTitle = companionPlanNotice.querySelector("h3");
-
-    const noticeText = companionPlanNotice.querySelector("p");
+    const title = companionPlanNotice.querySelector("h3");
+    const description = companionPlanNotice.querySelector("p");
 
     if (plan === "free") {
-      if (noticeTitle) {
-        noticeTitle.textContent = "Unlock more companions";
-      }
+      if (title) title.textContent = "Unlock more companions";
 
-      if (noticeText) {
-        noticeText.textContent =
+      if (description) {
+        description.textContent =
           "Upgrade to Standard to select up to 3 companions and switch between them.";
       }
-    }
+    } else if (plan === "standard") {
+      if (title) title.textContent = "Get the full companion experience";
 
-    if (plan === "standard") {
-      if (noticeTitle) {
-        noticeTitle.textContent = "Get the full companion experience";
-      }
-
-      if (noticeText) {
-        noticeText.textContent =
+      if (description) {
+        description.textContent =
           "Upgrade to Premium for up to 10 companions and unlimited replacements.";
       }
     }
   }
 
   if (addCompanionBtn) {
-    addCompanionBtn.disabled = selected.length >= limit;
+    const reachedLimit = selected.length >= limit;
+
+    addCompanionBtn.disabled = reachedLimit;
+    addCompanionBtn.title = reachedLimit
+      ? "You have reached your companion limit."
+      : "Add another companion";
   }
 }
 
@@ -458,15 +427,14 @@ function renderCompanions(user) {
   if (!companionGrid) return;
 
   const selected = user.selectedCompanions || [];
-
   const active = user.activeCompanion || selected[0] || "";
-
-  const plan = user.plan || "free";
+  const plan = String(user.plan || "free").toLowerCase();
 
   const canSwitch = plan !== "free";
 
   const canReplace =
-    user.unlimitedReplacements || Number(user.replacementsRemaining || 0) > 0;
+    Boolean(user.unlimitedReplacements) ||
+    Number(user.replacementsRemaining || 0) > 0;
 
   const canRemove = canReplace && plan !== "free";
 
@@ -484,11 +452,8 @@ function renderCompanions(user) {
   companionGrid.innerHTML = selected
     .map((companion) => {
       const settings = getCompanionSettings(user, companion);
-
       const name = settings.name || companion;
-
       const image = companionImages[companion];
-
       const isActive = companion === active;
 
       const personality = Array.isArray(settings.personality)
@@ -496,87 +461,88 @@ function renderCompanions(user) {
         : "";
 
       return `
-      <div class="companion-card ${isActive ? "active" : ""}">
+        <div class="companion-card ${isActive ? "active" : ""}">
 
-        ${
-          isActive
-            ? `<span class="card-active-badge">ACTIVE COMPANION</span>`
-            : ""
-        }
-
-        <div class="card-companion-image">
           ${
-            image
-              ? `<img src="${IMAGE_PATH}${image}" alt="${escapeHTML(companion)}" onerror="this.style.display='none'">`
+            isActive
+              ? `<span class="card-active-badge">ACTIVE COMPANION</span>`
               : ""
           }
+
+          <div class="card-companion-image">
+            ${
+              image
+                ? `<img src="${IMAGE_PATH}${image}" alt="${escapeHTML(name)}"
+                    onerror="this.style.display='none'">`
+                : ""
+            }
+          </div>
+
+          <h3>${escapeHTML(name)}</h3>
+
+          <p class="card-companion-type">
+            ${escapeHTML(companion)}
+          </p>
+
+          <p class="card-personality">
+            ${
+              personality
+                ? escapeHTML(personality)
+                : "Personality not customized yet."
+            }
+          </p>
+
+          <div class="card-actions">
+
+            ${
+              !isActive && canSwitch
+                ? `
+                  <button
+                    class="switch-companion-btn"
+                    data-action="switch"
+                    data-companion="${escapeHTML(companion)}">
+                    Switch
+                  </button>
+                `
+                : ""
+            }
+
+            <button
+              class="customize-companion-btn"
+              data-action="customize"
+              data-companion="${escapeHTML(companion)}">
+              Customize
+            </button>
+
+            ${
+              canReplace
+                ? `
+                  <button
+                    class="replace-companion-btn"
+                    data-action="replace"
+                    data-companion="${escapeHTML(companion)}">
+                    Replace
+                  </button>
+                `
+                : ""
+            }
+
+            ${
+              canRemove
+                ? `
+                  <button
+                    class="remove-companion-btn"
+                    data-action="remove"
+                    data-companion="${escapeHTML(companion)}">
+                    Remove
+                  </button>
+                `
+                : ""
+            }
+
+          </div>
         </div>
-
-        <h3>${escapeHTML(name)}</h3>
-
-        <p class="card-companion-type">
-          ${escapeHTML(companion)}
-        </p>
-
-        <p class="card-personality">
-          ${
-            personality
-              ? escapeHTML(personality)
-              : "Personality not customized yet."
-          }
-        </p>
-
-        <div class="card-actions">
-
-          ${
-            !isActive && canSwitch
-              ? `
-                <button
-                  class="switch-companion-btn"
-                  data-action="switch"
-                  data-companion="${escapeHTML(companion)}">
-                  Switch
-                </button>
-              `
-              : ""
-          }
-
-          <button
-            class="customize-companion-btn"
-            data-action="customize"
-            data-companion="${escapeHTML(companion)}">
-            Customize
-          </button>
-
-          ${
-            canReplace
-              ? `
-                <button
-                  class="replace-companion-btn"
-                  data-action="replace"
-                  data-companion="${escapeHTML(companion)}">
-                  Replace
-                </button>
-              `
-              : ""
-          }
-
-          ${
-            canRemove
-              ? `
-                <button
-                  class="remove-companion-btn"
-                  data-action="remove"
-                  data-companion="${escapeHTML(companion)}">
-                  Remove
-                </button>
-              `
-              : ""
-          }
-
-        </div>
-      </div>
-    `;
+      `;
     })
     .join("");
 }
@@ -587,11 +553,8 @@ function renderCompanions(user) {
 
 function updateCompanionInterface(user) {
   renderActiveCompanion(user);
-
   renderCompanions(user);
-
   renderCompanionPlanInfo(user);
-
   saveCompanionSession(user);
 }
 
@@ -600,20 +563,15 @@ function updateCompanionInterface(user) {
 // ==========================================
 
 function openModal(modal) {
-  if (modal) {
-    modal.classList.add("show");
-  }
+  modal?.classList.add("show");
 }
 
 function closeModal(modal) {
-  if (modal) {
-    modal.classList.remove("show");
-  }
+  modal?.classList.remove("show");
 }
 
 function closeAllModals() {
   closeModal(addCompanionModal);
-
   closeModal(customizeCompanionModal);
 }
 
@@ -625,34 +583,36 @@ function openAddCompanionModal() {
   if (!currentUser || !newCompanionSelect) return;
 
   companionModalMode = "add";
-
   companionBeingReplaced = null;
 
   const selected = currentUser.selectedCompanions || [];
 
-  const available = currentUser.availableCompanions || [];
+  const available =
+    currentUser.availableCompanions || Object.keys(companionImages);
 
   const unselected = available.filter(
     (companion) => !selected.includes(companion),
   );
 
+  if (unselected.length === 0) {
+    alert("You have already selected all available companions.");
+    return;
+  }
+
   newCompanionSelect.innerHTML = unselected
     .map(
       (companion) => `
-    <option value="${escapeHTML(companion)}">
-      ${escapeHTML(companion)}
-    </option>
-  `,
+        <option value="${escapeHTML(companion)}">
+          ${escapeHTML(companion)}
+        </option>
+      `,
     )
     .join("");
 
-  const heading = addCompanionModal.querySelector("h2");
+  const heading = addCompanionModal?.querySelector("h2");
+  const description = addCompanionModal?.querySelector(".modal-description");
 
-  const description = addCompanionModal.querySelector(".modal-description");
-
-  if (heading) {
-    heading.textContent = "Add a Companion";
-  }
+  if (heading) heading.textContent = "Add a Companion";
 
   if (description) {
     description.textContent =
@@ -661,11 +621,6 @@ function openAddCompanionModal() {
 
   if (confirmAddCompanion) {
     confirmAddCompanion.textContent = "Add Companion";
-  }
-
-  if (unselected.length === 0) {
-    alert("You have already selected all available companions.");
-    return;
   }
 
   openModal(addCompanionModal);
@@ -680,7 +635,8 @@ function openReplaceCompanionModal(oldCompanion) {
 
   const selected = currentUser.selectedCompanions || [];
 
-  const available = currentUser.availableCompanions || [];
+  const available =
+    currentUser.availableCompanions || Object.keys(companionImages);
 
   const unselected = available.filter(
     (companion) => !selected.includes(companion),
@@ -692,26 +648,22 @@ function openReplaceCompanionModal(oldCompanion) {
   }
 
   companionModalMode = "replace";
-
   companionBeingReplaced = oldCompanion;
 
   newCompanionSelect.innerHTML = unselected
     .map(
       (companion) => `
-    <option value="${escapeHTML(companion)}">
-      ${escapeHTML(companion)}
-    </option>
-  `,
+        <option value="${escapeHTML(companion)}">
+          ${escapeHTML(companion)}
+        </option>
+      `,
     )
     .join("");
 
-  const heading = addCompanionModal.querySelector("h2");
+  const heading = addCompanionModal?.querySelector("h2");
+  const description = addCompanionModal?.querySelector(".modal-description");
 
-  const description = addCompanionModal.querySelector(".modal-description");
-
-  if (heading) {
-    heading.textContent = "Replace Companion";
-  }
+  if (heading) heading.textContent = "Replace Companion";
 
   if (description) {
     description.textContent = `Choose a new companion to replace ${oldCompanion}.`;
@@ -744,7 +696,7 @@ confirmAddCompanion?.addEventListener("click", async () => {
     if (companionModalMode === "replace") {
       result = await apiPost("companions/replace/", {
         oldCompanion: companionBeingReplaced,
-        newCompanion: newCompanion,
+        newCompanion,
       });
     } else {
       result = await apiPost("companions/add/", {
@@ -759,7 +711,6 @@ confirmAddCompanion?.addEventListener("click", async () => {
     await loadDashboard();
   } catch (error) {
     console.error("COMPANION ACTION ERROR:", error);
-
     alert(error.message);
   } finally {
     confirmAddCompanion.disabled = false;
@@ -823,14 +774,10 @@ saveCompanionCustomization?.addEventListener("click", async () => {
     : [];
 
   const payload = {
-    companion: companion,
-
+    companion,
     name: customCompanionName?.value.trim() || companion,
-
-    personality: personality,
-
+    personality,
     communicationStyle: customCommunication?.value || "",
-
     customInstructions: customInstructions?.value.trim() || "",
   };
 
@@ -846,7 +793,6 @@ saveCompanionCustomization?.addEventListener("click", async () => {
     await loadDashboard();
   } catch (error) {
     console.error("CUSTOMIZATION ERROR:", error);
-
     alert(error.message);
   } finally {
     saveCompanionCustomization.disabled = false;
@@ -863,7 +809,6 @@ companionGrid?.addEventListener("click", async (event) => {
   if (!button || !currentUser) return;
 
   const action = button.dataset.action;
-
   const companion = button.dataset.companion;
 
   if (!companion) return;
@@ -883,7 +828,7 @@ companionGrid?.addEventListener("click", async (event) => {
 
     try {
       const result = await apiPost("companions/switch/", {
-        companion: companion,
+        companion,
       });
 
       alert(result.message || "Active companion changed.");
@@ -909,7 +854,7 @@ companionGrid?.addEventListener("click", async (event) => {
 
     try {
       const result = await apiPost("companions/remove/", {
-        companion: companion,
+        companion,
       });
 
       alert(result.message || "Companion removed.");
@@ -931,14 +876,12 @@ addCompanionBtn?.addEventListener("click", () => {
   if (!currentUser) return;
 
   const selected = currentUser.selectedCompanions || [];
-
   const limit = Number(currentUser.companionLimit || 1);
 
   if (selected.length >= limit) {
     alert(
       "You have reached your companion limit. Upgrade your plan to add more.",
     );
-
     return;
   }
 
@@ -964,9 +907,7 @@ document.getElementById("activeCustomizeBtn")?.addEventListener("click", () => {
 
 document.querySelectorAll("[data-close]").forEach((button) => {
   button.addEventListener("click", () => {
-    const modalId = button.dataset.close;
-
-    closeModal(document.getElementById(modalId));
+    closeModal(document.getElementById(button.dataset.close));
   });
 });
 
@@ -1003,14 +944,6 @@ document.querySelector(".notification-btn")?.addEventListener("click", () => {
 });
 
 // ==========================================
-// NEW CHAT
-// ==========================================
-
-document.getElementById("newChatBtn")?.addEventListener("click", () => {
-  window.location.href = "../CHAT/index.html";
-});
-
-// ==========================================
 // LOAD DASHBOARD
 // ==========================================
 
@@ -1019,6 +952,7 @@ async function loadDashboard() {
     const response = await fetch(`${API_URL}me/`, {
       method: "GET",
       credentials: "include",
+      cache: "no-store",
     });
 
     if (response.status === 401) {
@@ -1037,10 +971,7 @@ async function loadDashboard() {
     }
 
     const user = result.user;
-
     currentUser = user;
-
-    // USER INFORMATION
 
     const fullName = `${user.firstName || ""} ${user.lastName || ""}`.trim();
 
@@ -1048,21 +979,11 @@ async function loadDashboard() {
       userName.textContent = fullName || "there";
     }
 
-    // PLAN
-
     updatePlanUI(user);
-
-    // MESSAGE USAGE
-
     updateMessageUsage(user);
-
-    // COMPANIONS
-
     updateCompanionInterface(user);
 
     console.log("BUDDIES DASHBOARD LOADED");
-
-    console.log("USER:", user);
   } catch (error) {
     console.error("DASHBOARD ERROR:", error);
 
