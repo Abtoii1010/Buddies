@@ -545,7 +545,9 @@
             <span class="period">/ forever</span>
           </div>
 
-          <p class="billing-note">₦14,000/month during Nigerian Naira test checkout</p>
+          <p class="billing-note">
+            ₦14,000/month during Nigerian Naira test checkout
+          </p>
 
           <div class="limit">
             <b>40</b>
@@ -555,9 +557,12 @@
           <p class="section-label">What's included</p>
 
           <ul>
-            <li><span class="check">âœ“</span><span>Choose 1 companion</span></li>
             <li>
-              <span class="check">âœ“</span><span>Natural AI conversations</span>
+              <span class="check">âœ“</span><span>Choose 1 companion</span>
+            </li>
+            <li>
+              <span class="check">âœ“</span
+              ><span>Natural AI conversations</span>
             </li>
             <li>
               <span class="check">âœ“</span
@@ -587,7 +592,9 @@
             <span class="period">/ month</span>
           </div>
 
-          <p class="billing-note">₦14,000/month during Nigerian Naira test checkout</p>
+          <p class="billing-note">
+            ₦14,000/month during Nigerian Naira test checkout
+          </p>
 
           <div class="limit">
             <b>100</b>
@@ -598,7 +605,8 @@
 
           <ul>
             <li>
-              <span class="check">âœ“</span><span>Choose up to 3 companions</span>
+              <span class="check">âœ“</span
+              ><span>Choose up to 3 companions</span>
             </li>
             <li>
               <span class="check">âœ“</span
@@ -613,7 +621,8 @@
               ><span>More contextual, expressive responses</span>
             </li>
             <li>
-              <span class="check">âœ“</span><span>Longer response allowance</span>
+              <span class="check">âœ“</span
+              ><span>Longer response allowance</span>
             </li>
             <li>
               <span class="check">âœ“</span
@@ -637,7 +646,9 @@
             <span class="period">/ month</span>
           </div>
 
-          <p class="billing-note">₦28,000/month during Nigerian Naira test checkout</p>
+          <p class="billing-note">
+            ₦28,000/month during Nigerian Naira test checkout
+          </p>
 
           <div class="limit">
             <b>250</b>
@@ -648,7 +659,8 @@
 
           <ul>
             <li>
-              <span class="check">âœ“</span><span>Access to all companions</span>
+              <span class="check">âœ“</span
+              ><span>Access to all companions</span>
             </li>
             <li>
               <span class="check">âœ“</span
@@ -795,6 +807,11 @@
       const currentPlanStatus = document.getElementById("currentPlanStatus");
       const planNotice = document.getElementById("planNotice");
       const planButtons = document.querySelectorAll("[data-plan]");
+      const cancelSubscriptionBtn = document.getElementById(
+        "cancelSubscriptionBtn",
+      );
+
+      const subscriptionExpiry = document.getElementById("subscriptionExpiry");
 
       // ==========================================
       // NOTIFICATIONS
@@ -941,29 +958,52 @@
       function setCurrentPlan(data) {
         currentPlan = findAccountPlan(data);
 
+        const account = data?.user || data?.profile || data || {};
+
         const planName = PLAN_NAMES[currentPlan];
 
         currentPlanName.textContent = planName;
 
-        currentPlanDetails.textContent =
-          currentPlan === "free"
-            ? "You're enjoying the Buddies Free experience."
-            : `Your ${planName} plan includes ${PLAN_LIMITS[currentPlan]} messages every day.`;
-
         const subscriptionStatus =
+          account.subscriptionStatus ||
+          account.subscription_status ||
           data?.subscription_status ||
-          data?.profile?.subscription_status ||
           data?.subscription?.status ||
           "";
 
+        const expiresAt =
+          account.subscriptionExpiresAt ||
+          account.subscription_expires_at ||
+          data?.subscriptionExpiresAt ||
+          null;
+
+        const cancelled = subscriptionStatus.toLowerCase() === "cancelled";
+
+        currentPlanDetails.textContent =
+          currentPlan === "free"
+            ? "You're enjoying the Buddies Free experience."
+            : cancelled
+              ? "Recurring billing is cancelled. Your paid access remains active until expiry."
+              : `Your ${planName} plan includes ${PLAN_LIMITS[currentPlan]} messages every day.`;
+
         currentPlanStatus.textContent = subscriptionStatus
-          ? String(subscriptionStatus).toUpperCase()
+          ? subscriptionStatus.toUpperCase()
           : "ACTIVE";
+
+        if (expiresAt && currentPlan !== "free") {
+          const expiryDate = new Date(expiresAt);
+
+          subscriptionExpiry.textContent = `Subscription expires: ${expiryDate.toLocaleDateString()}`;
+
+          subscriptionExpiry.style.display = "block";
+        } else {
+          subscriptionExpiry.style.display = "none";
+        }
+
+        cancelSubscriptionBtn.hidden = currentPlan === "free" || cancelled;
 
         updatePlanButtons();
 
-        // Keep a display-only copy for convenience.
-        // The backend remains the source of truth.
         localStorage.setItem("buddiesPlan", currentPlan);
       }
 
@@ -987,6 +1027,39 @@
         }
       }
 
+      async function cancelSubscription() {
+        const confirmed = window.confirm(
+          "Are you sure you want to cancel your subscription? " +
+            "You will keep your paid access until your current billing period expires.",
+        );
+
+        if (!confirmed) return;
+
+        cancelSubscriptionBtn.disabled = true;
+        cancelSubscriptionBtn.textContent = "Cancelling...";
+
+        try {
+          const csrfToken = await getCSRFToken();
+
+          const result = await apiRequest("payments/cancel/", {
+            method: "POST",
+            headers: {
+              "X-CSRFToken": csrfToken,
+            },
+          });
+
+          showNotice(result.message, "success");
+
+          await loadAccount();
+        } catch (error) {
+          showNotice(error.message, "error");
+        } finally {
+          cancelSubscriptionBtn.disabled = false;
+          cancelSubscriptionBtn.textContent = "Cancel Subscription";
+        }
+      }
+
+      cancelSubscriptionBtn.addEventListener("click", cancelSubscription);
       // ==========================================
       // PAYMENT INITIALIZATION
       // ==========================================
@@ -1174,5 +1247,3 @@
     </script>
   </body>
 </html>
-
-

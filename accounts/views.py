@@ -1,12 +1,18 @@
 import json
 
 from django.conf import settings
+from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse
 from django.middleware.csrf import get_token
 from django.views.decorators.http import require_POST, require_GET
 from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
 from django.contrib.auth.models import User
-from django.contrib.auth import login, authenticate
+from django.contrib.auth import (
+    login,
+    authenticate,
+    logout,
+    update_session_auth_hash,
+)
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
@@ -1919,4 +1925,84 @@ def clear_memories(request):
     return JsonResponse({
         "success": True,
         "message": "All memories have been cleared.",
+    })
+# ==========================================
+# CHANGE PASSWORD
+# ==========================================
+
+@require_POST
+@csrf_protect
+@login_required
+def change_password(request):
+
+    try:
+        data = json.loads(request.body or "{}")
+
+        current_password = data.get("currentPassword", "")
+        new_password = data.get("newPassword", "")
+        confirm_password = data.get("confirmPassword", "")
+
+        if not current_password or not new_password or not confirm_password:
+            return JsonResponse({
+                "success": False,
+                "message": "Please complete all password fields."
+            }, status=400)
+
+        if not request.user.check_password(current_password):
+            return JsonResponse({
+                "success": False,
+                "message": "Your current password is incorrect."
+            }, status=400)
+
+        if new_password != confirm_password:
+            return JsonResponse({
+                "success": False,
+                "message": "Your new passwords do not match."
+            }, status=400)
+
+        if current_password == new_password:
+            return JsonResponse({
+                "success": False,
+                "message": "Your new password must be different."
+            }, status=400)
+
+        try:
+            validate_password(new_password, user=request.user)
+        except ValidationError as error:
+            return JsonResponse({
+                "success": False,
+                "message": " ".join(error.messages)
+            }, status=400)
+
+        request.user.set_password(new_password)
+        request.user.save()
+
+        update_session_auth_hash(request, request.user)
+
+        return JsonResponse({
+            "success": True,
+            "message": "Your password has been changed successfully."
+        })
+
+    except (json.JSONDecodeError, TypeError):
+        return JsonResponse({
+            "success": False,
+            "message": "Invalid request."
+        }, status=400)
+
+
+# ==========================================
+# LOG OUT
+# ==========================================
+
+@require_POST
+@csrf_protect
+@login_required
+def user_logout(request):
+
+    logout(request)
+
+    return JsonResponse({
+        "success": True,
+        "message": "You have been logged out."
     })

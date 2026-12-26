@@ -365,3 +365,79 @@ class PaystackVerificationTests(TestCase):
         )
 
         self.assertEqual(mock_get.call_count, 1)
+
+# ==========================================
+# ACCOUNT SECURITY TESTS
+# ==========================================
+
+class AccountSecurityTests(TestCase):
+
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username="securityuser",
+            email="security@example.com",
+            password="TestPassword123!"
+        )
+
+        self.client.force_login(self.user)
+
+    def test_password_changes_successfully(self):
+        response = self.client.post(
+            reverse("change_password"),
+            data={
+                "currentPassword": "TestPassword123!",
+                "newPassword": "AnotherSecurePassword456!",
+                "confirmPassword": "AnotherSecurePassword456!"
+            },
+            content_type="application/json"
+        )
+
+        self.assertEqual(response.status_code, 200)
+
+        self.user.refresh_from_db()
+
+        self.assertTrue(
+            self.user.check_password("AnotherSecurePassword456!")
+        )
+
+    def test_incorrect_current_password_is_rejected(self):
+        response = self.client.post(
+            reverse("change_password"),
+            data={
+                "currentPassword": "WrongPassword123!",
+                "newPassword": "AnotherSecurePassword456!",
+                "confirmPassword": "AnotherSecurePassword456!"
+            },
+            content_type="application/json"
+        )
+
+        self.assertEqual(response.status_code, 400)
+
+        self.user.refresh_from_db()
+
+        self.assertTrue(
+            self.user.check_password("TestPassword123!")
+        )
+
+    def test_password_mismatch_is_rejected(self):
+        response = self.client.post(
+            reverse("change_password"),
+            data={
+                "currentPassword": "TestPassword123!",
+                "newPassword": "AnotherSecurePassword456!",
+                "confirmPassword": "DifferentPassword789!"
+            },
+            content_type="application/json"
+        )
+
+        self.assertEqual(response.status_code, 400)
+
+    def test_logout_works(self):
+        response = self.client.post(reverse("user_logout"))
+
+        self.assertEqual(response.status_code, 200)
+
+        self.assertNotIn(
+            "_auth_user_id",
+            self.client.session
+        )

@@ -1077,6 +1077,128 @@ def handle_failed_invoice(data):
         return
 
 
+@login_required
+@require_POST
+@csrf_protect
+def cancel_subscription(request):
+
+    try:
+        with transaction.atomic():
+
+            profile = Profile.objects.select_for_update().get(
+                user=request.user
+            )
+
+            now = timezone.now()
+
+            if profile.plan == "free":
+                return JsonResponse({
+                    "success": False,
+                    "message": "You do not have an active paid subscription."
+                }, status=400)
+
+            if (
+                profile.subscription_expires_at
+                and profile.subscription_expires_at <= now
+            ):
+                profile.plan = "free"
+                profile.subscription_status = "expired"
+                profile.save(update_fields=[
+                    "plan",
+                    "subscription_status",
+                ])
+
+                return JsonResponse({
+                    "success": False,
+                    "message": "Your subscription has already expired."
+                }, status=400)
+
+            if profile.cancel_at_period_end:
+                return JsonResponse({
+                    "success": True,
+                    "message": "Your subscription is already scheduled for cancellation.",
+                    "expiresAt": (
+                        profile.subscription_expires_at.isoformat()
+                        if profile.subscription_expires_at else None
+                    ),
+                })
+
+            subscription_code = profile.paystack_subscription_code
+            email_token = profile.paystack_email_token
+
+            if not subscription_code or not email_token:
+                return JsonResponse({
+                    "success": False,
+                    "message": "Your Paystack subscription details are incomplete. Please contact support."
+                }, status=400)
+
+            headers = paystack_headers()
+
+            response = requests.post(
+                f"{settings.PAYSTACK_BASE_URL}/subscription/disable",
+                headers=headers,
+                json={
+                    "code": subscription_code,
+                    "token": email_token,
+                },
+                timeout=30,
+            )
+
+            try:
+                result = response.json()
+            except ValueError:
+                result = {}
+
+            if (
+                not response.ok
+                or not isinstance(result, dict)
+                or result.get("status") is not True
+            ):
+                return JsonResponse({
+                    "success": False,
+                    "message": (
+                        result.get("message")
+                        or "Paystack could not cancel your subscription. Please try again."
+                    ),
+                }, status=502)
+
+            profile.cancel_at_period_end = True
+            profile.subscription_cancelled_at = now
+            profile.subscription_status = "cancelled"
+
+            profile.save(update_fields=[
+                "cancel_at_period_end",
+                "subscription_cancelled_at",
+                "subscription_status",
+            ])
+
+            return JsonResponse({
+                "success": True,
+                "message": "Recurring billing has been cancelled. Your paid access will continue until your subscription expires.",
+                "expiresAt": (
+                    profile.subscription_expires_at.isoformat()
+                    if profile.subscription_expires_at else None
+                ),
+            })
+
+    except Profile.DoesNotExist:
+        return JsonResponse({
+            "success": False,
+            "message": "Account profile not found."
+        }, status=404)
+
+    except requests.RequestException:
+        return JsonResponse({
+            "success": False,
+            "message": "Could not connect to Paystack. Please try again."
+        }, status=503)
+
+    except ValueError as error:
+        return JsonResponse({
+            "success": False,
+            "message": str(error)
+        }, status=503)
+
 # ==========================================
 # SUBSCRIPTION CANCELLATION
 # ==========================================

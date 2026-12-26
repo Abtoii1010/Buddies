@@ -509,3 +509,90 @@ class PaystackWebhookTests(TestCase):
             self.profile.subscription_expires_at,
             original_expiry
         )
+class SubscriptionCancellationTests(TestCase):
+
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username="canceluser",
+            email="cancel@example.com",
+            password="TestPassword123!"
+        )
+
+        self.profile, _ = Profile.objects.get_or_create(
+            user=self.user
+        )
+
+        now = timezone.now()
+
+        self.profile.plan = "standard"
+        self.profile.subscription_status = "active"
+        self.profile.subscription_started_at = now - timedelta(days=10)
+        self.profile.subscription_expires_at = now + timedelta(days=20)
+        self.profile.paystack_subscription_code = "SUB_test123"
+        self.profile.paystack_email_token = "TOKEN_test123"
+        self.profile.save()
+
+        self.client.login(
+            username="canceluser",
+            password="TestPassword123!"
+        )
+
+        self.url = reverse("cancel_subscription")
+
+    @override_settings(
+        PAYSTACK_SECRET_KEY="sk_test_example",
+        PAYSTACK_BASE_URL="https://api.paystack.co"
+    )
+    @patch("accounts.paystack_views.requests.post")
+    def test_successful_subscription_cancellation(self, mock_post):
+        mock_response = mock_post.return_value
+        mock_response.ok = True
+        mock_response.json.return_value = {"status": True}
+
+        response = self.client.post(self.url)
+
+        self.assertEqual(response.status_code, 200)
+
+        self.profile.refresh_from_db()
+
+        self.assertTrue(self.profile.cancel_at_period_end)
+        self.assertEqual(
+            self.profile.subscription_status,
+            "cancelled"
+        )
+        self.assertEqual(self.profile.plan, "standard")
+        mock_post.assert_called_once()
+
+    @override_settings(
+        PAYSTACK_SECRET_KEY="sk_test_example",
+        PAYSTACK_BASE_URL="https://api.paystack.co"
+    )
+    @patch("accounts.paystack_views.requests.post")
+    def test_paystack_rejection_does_not_cancel_subscription(
+        self,
+        mock_post
+    ):
+        mock_response = mock_post.return_value
+        mock_response.ok = False
+        mock_response.json.return_value = {
+            "status": False,
+            "message": "Cancellation failed"
+        }
+
+        response = self.client.post(self.url)
+
+        self.assertEqual(response.status_code, 502)
+
+        self.profile.refresh_from_db()
+
+        self.assertFalse(self.profile.cancel_at_period_end)
+        self.assertEqual(self.profile.subscription_status, "active")
+
+    def test_free_account_cannot_cancel_subscription(self):
+        self.profile.plan = "free"
+        self.profile.subscription_status = "free"
+        self.profile.save()
+
+        response = self.client.post(self.url)
+
+        self.assertEqual(response.status_code, 400)
