@@ -1394,6 +1394,7 @@ def get_conversations(request):
 @require_POST
 @csrf_protect
 def send_message(request, conversation_id):
+
     if not request.user.is_authenticated:
         return JsonResponse({
             "success": False,
@@ -1408,15 +1409,20 @@ def send_message(request, conversation_id):
     conversation = None
 
     try:
-        # ACCEPT JSON OR MULTIPART FORM DATA
+
+        # ======================================
+        # READ REQUEST
+        # ======================================
 
         if request.content_type and request.content_type.startswith(
             "multipart/form-data"
         ):
+
             content = request.POST.get("content", "")
             uploaded_image = request.FILES.get("image")
 
         else:
+
             data = load_json(request)
 
             if data is None:
@@ -1447,22 +1453,36 @@ def send_message(request, conversation_id):
                 "message": "Your message is too long.",
             }, status=400)
 
+        # ======================================
         # VALIDATE IMAGE
+        # ======================================
 
         image_format = None
 
         if uploaded_image:
+
             try:
                 image_format = validate_image(uploaded_image)
 
             except ValueError as error:
+
                 return JsonResponse({
                     "success": False,
                     "message": str(error),
                 }, status=400)
 
-        # VERIFY ACTIVE COMPANION + CONVERSATION OWNERSHIP
-        # RESERVE DAILY MESSAGE QUOTA
+            if not settings.ANTHROPIC_API_KEY:
+                return JsonResponse({
+                    "success": False,
+                    "message": (
+                        "Image understanding is temporarily unavailable. "
+                        "Please try again later."
+                    ),
+                }, status=503)
+
+        # ======================================
+        # VERIFY CONVERSATION AND RESERVE USAGE
+        # ======================================
 
         Profile.objects.get_or_create(user=request.user)
 
@@ -1476,6 +1496,7 @@ def send_message(request, conversation_id):
             initialize_companions(profile)
 
             if not profile.active_companion:
+
                 return JsonResponse({
                     "success": False,
                     "message": "Please select a companion first.",
@@ -1488,6 +1509,7 @@ def send_message(request, conversation_id):
             ).first()
 
             if conversation is None:
+
                 return JsonResponse({
                     "success": False,
                     "message": (
@@ -1500,6 +1522,7 @@ def send_message(request, conversation_id):
             daily_limit = plan_details["messages"]
 
             if profile.messages_used >= daily_limit:
+
                 return JsonResponse({
                     "success": False,
                     "limitReached": True,
@@ -1525,19 +1548,24 @@ def send_message(request, conversation_id):
 
             usage_reserved = True
 
-        # UPLOAD IMAGE TO CLOUDINARY
+        # ======================================
+        # UPLOAD IMAGE
+        # ======================================
 
         if uploaded_image:
+
             upload_result = upload_chat_image(
                 uploaded_image,
                 request.user.id,
-                conversation.id
+                conversation.id,
             )
 
             uploaded_public_id = upload_result["public_id"]
             image_format = upload_result["format"]
 
+        # ======================================
         # DETERMINE MESSAGE TYPE
+        # ======================================
 
         message_type = "text"
 
@@ -1547,7 +1575,9 @@ def send_message(request, conversation_id):
         elif uploaded_image:
             message_type = "image"
 
+        # ======================================
         # SAVE USER MESSAGE
+        # ======================================
 
         user_message = Message.objects.create(
             conversation=conversation,
@@ -1558,49 +1588,39 @@ def send_message(request, conversation_id):
             message_type=message_type,
         )
 
-        # GENERATE COMPANION RESPONSE
+        # ======================================
+        # GENERATE AI RESPONSE
+        # ======================================
 
-        if uploaded_image and not content:
+        if settings.ANTHROPIC_API_KEY:
 
-            companion_text = (
-                "I've received your image and saved it successfully. "
-                "Image understanding is not enabled yet, but your "
-                "image is available in this conversation."
+            ai_result = generate_ai_response(
+                profile,
+                conversation,
             )
+
+            companion_text = ai_result["text"]
 
         else:
 
-            if settings.ANTHROPIC_API_KEY:
+            # Text-only fallback.
+            companion_text = generate_response(
+                profile,
+                conversation,
+            )
 
-                ai_result = generate_ai_response(
-                    profile,
-                    conversation
-                )
+        if (
+            not isinstance(companion_text, str)
+            or not companion_text.strip()
+        ):
 
-                companion_text = ai_result["text"]
+            raise RuntimeError(
+                "The companion returned an empty response."
+            )
 
-            else:
-
-                companion_text = generate_response(
-                    profile,
-                    conversation
-                )
-
-            if (
-                not isinstance(companion_text, str)
-                or not companion_text.strip()
-            ):
-                raise RuntimeError(
-                    "The companion returned an empty response."
-                )
-
-            if uploaded_image and content:
-                companion_text += (
-                    "\n\nI've received your image too. "
-                    "Image analysis is not enabled yet."
-                )
-
-        # SAVE ASSISTANT RESPONSE
+        # ======================================
+        # SAVE ASSISTANT MESSAGE
+        # ======================================
 
         assistant_message = Message.objects.create(
             conversation=conversation,
@@ -1609,30 +1629,42 @@ def send_message(request, conversation_id):
             message_type="text",
         )
 
+        # ======================================
         # UPDATE CONVERSATION TITLE
+        # ======================================
 
         if conversation.title == "New Conversation":
+
             conversation.title = (
-                content[:50] if content else "Image conversation"
+                content[:50]
+                if content
+                else "Image conversation"
             )
 
         conversation.save()
 
-        # GENERATE SECURE TEMPORARY IMAGE URL
+        # ======================================
+        # GENERATE SECURE IMAGE URL
+        # ======================================
 
         image_url = None
 
         if uploaded_public_id:
+
             try:
+
                 image_url = get_secure_image_url(
                     uploaded_public_id,
-                    image_format
+                    image_format,
                 )
 
             except Exception as error:
+
                 print("IMAGE URL ERROR:", error)
 
-        # GET UPDATED USAGE
+        # ======================================
+        # UPDATED USAGE
+        # ======================================
 
         profile.refresh_from_db()
 
@@ -1640,6 +1672,7 @@ def send_message(request, conversation_id):
         daily_limit = plan_details["messages"]
 
         return JsonResponse({
+
             "success": True,
 
             "user_message": {
@@ -1668,18 +1701,22 @@ def send_message(request, conversation_id):
                 "dailyLimit": daily_limit,
                 "messagesRemaining": max(
                     0,
-                    daily_limit - profile.messages_used
+                    daily_limit - profile.messages_used,
                 ),
-            }
+            },
+
         }, status=201)
 
     except Exception as error:
 
         print("CHAT ERROR:", error)
 
-        # REMOVE PARTIALLY CREATED DATABASE MESSAGES
+        # ======================================
+        # CLEAN UP DATABASE MESSAGES
+        # ======================================
 
         try:
+
             if assistant_message:
                 assistant_message.delete()
 
@@ -1687,38 +1724,51 @@ def send_message(request, conversation_id):
                 user_message.delete()
 
         except Exception as cleanup_error:
+
             print("MESSAGE CLEANUP ERROR:", cleanup_error)
 
-        # REMOVE UPLOADED CLOUDINARY IMAGE
+        # ======================================
+        # CLEAN UP CLOUDINARY IMAGE
+        # ======================================
 
         if uploaded_public_id:
+
             try:
+
                 delete_chat_image(uploaded_public_id)
 
             except Exception as cleanup_error:
+
                 print("IMAGE CLEANUP ERROR:", cleanup_error)
 
-        # REFUND RESERVED MESSAGE
+        # ======================================
+        # REFUND MESSAGE USAGE
+        # ======================================
 
         if usage_reserved:
 
             try:
+
                 with transaction.atomic():
 
                     locked_profile = Profile.objects.select_for_update().get(
                         user=request.user
                     )
 
-                    locked_profile.messages_used = max(
-                        0,
-                        locked_profile.messages_used - 1
-                    )
+                    # Only refund usage reserved for today's date.
+                    if locked_profile.usage_date == timezone.localdate():
 
-                    locked_profile.save(update_fields=[
-                        "messages_used"
-                    ])
+                        locked_profile.messages_used = max(
+                            0,
+                            locked_profile.messages_used - 1,
+                        )
+
+                        locked_profile.save(update_fields=[
+                            "messages_used",
+                        ])
 
             except Exception as refund_error:
+
                 print("USAGE REFUND ERROR:", refund_error)
 
         return JsonResponse({
@@ -1727,6 +1777,7 @@ def send_message(request, conversation_id):
                 "Unable to process your message. Please try again."
             ),
         }, status=500)
+        
 
 
 # =====================================================

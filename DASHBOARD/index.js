@@ -28,7 +28,7 @@ const companionImages = {
 };
 
 // Corrected folder path
-const IMAGE_PATH = "../SIGN UP 3/Img/";
+const IMAGE_PATH = "../SIGN  UP 3/Img/";
 
 // ==========================================
 // HTML ELEMENTS

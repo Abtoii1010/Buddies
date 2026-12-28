@@ -9,6 +9,8 @@
 
   let settingsCSRFToken = null;
   let currentSettingsUser = null;
+  let settingsLoaded = false;
+  let loadingSettings = false;
 
   const $ = (id) => document.getElementById(id);
 
@@ -32,6 +34,7 @@
     }
 
     settingsCSRFToken = data.csrfToken;
+
     return settingsCSRFToken;
   }
 
@@ -80,7 +83,16 @@
     if (!element) return;
 
     element.textContent = message;
+
     element.style.color = success ? "#16803c" : "#d0342c";
+  }
+
+  function clearMessage(elementId) {
+    const element = $(elementId);
+
+    if (element) {
+      element.textContent = "";
+    }
   }
 
   // ==========================================
@@ -122,7 +134,8 @@
     openSettings();
   });
 
-  $("homeNav")?.addEventListener("click", function () {
+  $("homeNav")?.addEventListener("click", function (event) {
+    event.preventDefault();
     openHome();
   });
 
@@ -131,8 +144,13 @@
   // ==========================================
 
   async function loadSettings() {
+    if (loadingSettings) return;
+
+    loadingSettings = true;
+
     try {
       const data = await apiRequest("me/");
+
       currentSettingsUser = data.user;
 
       if (!currentSettingsUser) {
@@ -141,11 +159,16 @@
 
       populateAccountSettings();
       populateSubscriptionSettings();
+
       await loadMemories();
+
+      settingsLoaded = true;
     } catch (error) {
       console.error("Settings loading error:", error);
 
       showMessage("accountSettingsMessage", error.message);
+    } finally {
+      loadingSettings = false;
     }
   }
 
@@ -156,19 +179,33 @@
   function populateAccountSettings() {
     if (!currentSettingsUser) return;
 
-    $("settingsFirstName").value = currentSettingsUser.firstName || "";
+    const user = currentSettingsUser;
 
-    $("settingsLastName").value = currentSettingsUser.lastName || "";
+    if ($("settingsFirstName")) {
+      $("settingsFirstName").value = user.firstName || "";
+    }
 
-    $("settingsEmail").value = currentSettingsUser.email || "";
+    if ($("settingsLastName")) {
+      $("settingsLastName").value = user.lastName || "";
+    }
 
-    $("settingsDob").value = currentSettingsUser.dateOfBirth || "";
+    if ($("settingsEmail")) {
+      $("settingsEmail").value = user.email || "";
+    }
 
-    $("settingsGender").value = currentSettingsUser.gender || "";
+    if ($("settingsDob")) {
+      $("settingsDob").value = user.dateOfBirth || "";
+    }
+
+    if ($("settingsGender")) {
+      $("settingsGender").value = user.gender || "";
+    }
   }
 
   $("accountSettingsForm")?.addEventListener("submit", async function (event) {
     event.preventDefault();
+
+    clearMessage("accountSettingsMessage");
 
     const firstName = $("settingsFirstName").value.trim();
     const lastName = $("settingsLastName").value.trim();
@@ -180,13 +217,17 @@
         "accountSettingsMessage",
         "Please enter your first and last name.",
       );
+
       return;
     }
 
-    try {
-      const button = this.querySelector('button[type="submit"]');
+    const button = this.querySelector('button[type="submit"]');
 
-      if (button) button.disabled = true;
+    try {
+      if (button) {
+        button.disabled = true;
+        button.textContent = "Saving...";
+      }
 
       const data = await apiRequest("save-profile/", "POST", {
         firstName,
@@ -195,18 +236,11 @@
         gender,
       });
 
-      showMessage(
-        "accountSettingsMessage",
-        data.message || "Profile updated successfully.",
-        true,
-      );
-
       currentSettingsUser.firstName = firstName;
       currentSettingsUser.lastName = lastName;
       currentSettingsUser.dateOfBirth = dateOfBirth;
       currentSettingsUser.gender = gender;
 
-      // Keep existing dashboard session data in sync.
       sessionStorage.setItem("firstName", firstName);
       sessionStorage.setItem("lastName", lastName);
 
@@ -216,14 +250,97 @@
         currentUser.dateOfBirth = dateOfBirth;
         currentUser.gender = gender;
       }
+
+      if ($("userName")) {
+        $("userName").textContent = firstName;
+      }
+
+      showMessage(
+        "accountSettingsMessage",
+        data.message || "Profile updated successfully.",
+        true,
+      );
     } catch (error) {
       showMessage("accountSettingsMessage", error.message);
     } finally {
-      const button = this.querySelector('button[type="submit"]');
-
-      if (button) button.disabled = false;
+      if (button) {
+        button.disabled = false;
+        button.textContent = "Save Changes";
+      }
     }
   });
+
+  // ==========================================
+  // PASSWORD EDITOR
+  // ==========================================
+
+  function initializePasswordEditor() {
+    const form = $("passwordSettingsForm");
+
+    if (!form) return;
+
+    const card = form.closest(".settings-card");
+
+    if (!card) return;
+
+    const heading = card.querySelector(".settings-card-heading");
+
+    if (!heading) return;
+
+    // Hide password fields initially.
+
+    form.hidden = true;
+
+    const toggleButton = document.createElement("button");
+
+    toggleButton.type = "button";
+    toggleButton.className = "secondary-btn";
+    toggleButton.textContent = "Change Password";
+    toggleButton.id = "togglePasswordEditor";
+
+    heading.appendChild(toggleButton);
+
+    const actions = document.createElement("div");
+
+    actions.className = "password-editor-actions";
+
+    const cancelButton = document.createElement("button");
+
+    cancelButton.type = "button";
+    cancelButton.className = "secondary-btn";
+    cancelButton.textContent = "Cancel";
+
+    actions.appendChild(cancelButton);
+
+    const submitButton = form.querySelector('button[type="submit"]');
+
+    if (submitButton) {
+      submitButton.textContent = "Update Password";
+      submitButton.parentNode.insertBefore(actions, submitButton);
+
+      actions.appendChild(submitButton);
+    }
+
+    function closeEditor() {
+      form.reset();
+      form.hidden = true;
+
+      toggleButton.hidden = false;
+
+      clearMessage("passwordSettingsMessage");
+    }
+
+    toggleButton.addEventListener("click", function () {
+      form.hidden = false;
+      toggleButton.hidden = true;
+
+      $("currentPassword")?.focus();
+    });
+
+    cancelButton.addEventListener("click", closeEditor);
+  }
+
+  initializePasswordEditor();
 
   // ==========================================
   // CHANGE PASSWORD
@@ -231,6 +348,8 @@
 
   $("passwordSettingsForm")?.addEventListener("submit", async function (event) {
     event.preventDefault();
+
+    clearMessage("passwordSettingsMessage");
 
     const currentPassword = $("currentPassword").value;
     const newPassword = $("newPassword").value;
@@ -241,6 +360,7 @@
         "passwordSettingsMessage",
         "Please complete all password fields.",
       );
+
       return;
     }
 
@@ -249,13 +369,26 @@
         "passwordSettingsMessage",
         "Your new passwords do not match.",
       );
+
       return;
     }
 
-    try {
-      const button = this.querySelector('button[type="submit"]');
+    if (currentPassword === newPassword) {
+      showMessage(
+        "passwordSettingsMessage",
+        "Your new password must be different.",
+      );
 
-      if (button) button.disabled = true;
+      return;
+    }
+
+    const button = this.querySelector('button[type="submit"]');
+
+    try {
+      if (button) {
+        button.disabled = true;
+        button.textContent = "Updating...";
+      }
 
       const data = await apiRequest("password/change/", "POST", {
         currentPassword,
@@ -273,9 +406,10 @@
     } catch (error) {
       showMessage("passwordSettingsMessage", error.message);
     } finally {
-      const button = this.querySelector('button[type="submit"]');
-
-      if (button) button.disabled = false;
+      if (button) {
+        button.disabled = false;
+        button.textContent = "Update Password";
+      }
     }
   });
 
@@ -286,30 +420,56 @@
   function populateSubscriptionSettings() {
     if (!currentSettingsUser) return;
 
-    $("settingsPlan").textContent =
-      currentSettingsUser.planName || currentSettingsUser.plan || "Free";
+    const user = currentSettingsUser;
 
-    $("settingsSubscriptionStatus").textContent =
-      currentSettingsUser.subscriptionStatus || "Free";
-
-    const expiry = currentSettingsUser.subscriptionExpiresAt;
-
-    if (expiry) {
-      const date = new Date(expiry);
-
-      $("settingsSubscriptionExpiry").textContent = isNaN(date.getTime())
-        ? expiry
-        : date.toLocaleDateString(undefined, {
-            day: "numeric",
-            month: "long",
-            year: "numeric",
-          });
-    } else {
-      $("settingsSubscriptionExpiry").textContent = "No expiry date";
+    if ($("settingsPlan")) {
+      $("settingsPlan").textContent = user.planName || "Free";
     }
 
-    $("settingsCancellationNotice").textContent =
-      "To view or manage available plans, visit your subscription page.";
+    if ($("settingsSubscriptionStatus")) {
+      $("settingsSubscriptionStatus").textContent = formatStatus(
+        user.subscriptionStatus,
+      );
+    }
+
+    if ($("settingsSubscriptionExpiry")) {
+      const expiry = user.subscriptionExpiresAt;
+
+      if (expiry) {
+        const date = new Date(expiry);
+
+        $("settingsSubscriptionExpiry").textContent = isNaN(date.getTime())
+          ? expiry
+          : date.toLocaleDateString(undefined, {
+              day: "numeric",
+              month: "long",
+              year: "numeric",
+            });
+      } else {
+        $("settingsSubscriptionExpiry").textContent = "No expiry date";
+      }
+    }
+
+    if ($("settingsCancellationNotice")) {
+      const status = user.subscriptionStatus;
+
+      if (status === "cancelled") {
+        $("settingsCancellationNotice").textContent =
+          "Your subscription has been cancelled. Your access remains available until its expiry date.";
+      } else if (user.plan === "free") {
+        $("settingsCancellationNotice").textContent =
+          "You're currently using the Free plan. Explore other plans to unlock additional features.";
+      } else {
+        $("settingsCancellationNotice").textContent =
+          "Your subscription information is up to date.";
+      }
+    }
+  }
+
+  function formatStatus(status) {
+    if (!status) return "Free";
+
+    return status.charAt(0).toUpperCase() + status.slice(1);
   }
 
   // ==========================================
@@ -324,7 +484,9 @@
     list.replaceChildren();
 
     const loading = document.createElement("p");
+
     loading.textContent = "Loading your memories...";
+
     list.appendChild(loading);
 
     try {
@@ -336,22 +498,29 @@
 
       if (memories.length === 0) {
         const empty = document.createElement("p");
+
+        empty.className = "empty-memory-message";
+
         empty.textContent = "You don't have any saved memories yet.";
 
         list.appendChild(empty);
+
         return;
       }
 
       memories.forEach((memory) => {
         const card = document.createElement("div");
+
         card.className = "settings-memory-item";
 
         const details = document.createElement("div");
 
         const type = document.createElement("strong");
+
         type.textContent = memory.type || "Memory";
 
         const content = document.createElement("p");
+
         content.textContent = memory.content || "";
 
         const date = document.createElement("small");
@@ -365,6 +534,7 @@
         details.append(type, content, date);
 
         const deleteButton = document.createElement("button");
+
         deleteButton.type = "button";
         deleteButton.textContent = "Delete";
         deleteButton.className = "danger-btn";
@@ -374,12 +544,14 @@
         });
 
         card.append(details, deleteButton);
+
         list.appendChild(card);
       });
     } catch (error) {
       list.replaceChildren();
 
       const message = document.createElement("p");
+
       message.textContent = error.message;
 
       list.appendChild(message);
@@ -408,7 +580,17 @@
     }
   }
 
-  $("refreshMemoriesBtn")?.addEventListener("click", loadMemories);
+  $("refreshMemoriesBtn")?.addEventListener("click", async function () {
+    this.disabled = true;
+
+    await loadMemories();
+
+    this.disabled = false;
+  });
+
+  // ==========================================
+  // CLEAR ALL MEMORIES
+  // ==========================================
 
   $("clearAllMemoriesBtn")?.addEventListener("click", async function () {
     if (
@@ -421,6 +603,7 @@
 
     try {
       this.disabled = true;
+      this.textContent = "Clearing...";
 
       const data = await apiRequest("memories/clear/", "POST", {});
 
@@ -435,6 +618,7 @@
       showMessage("memorySettingsMessage", error.message);
     } finally {
       this.disabled = false;
+      this.textContent = "Clear All Memories";
     }
   });
 
@@ -449,13 +633,16 @@
 
     try {
       this.disabled = true;
+      this.textContent = "Logging out...";
 
       await apiRequest("logout/", "POST", {});
 
       sessionStorage.clear();
+
       window.location.href = "../index.html";
     } catch (error) {
       this.disabled = false;
+      this.textContent = "Log Out";
 
       alert(error.message);
     }
