@@ -1,6 +1,8 @@
 import random
 import re
 
+from .companion_policy import fallback_workflow, get_capabilities
+
 from .memory_engine import (
     extract_memories_from_message,
     get_relevant_memories
@@ -180,10 +182,10 @@ def apply_communication_style(response, profile):
 # CONVERSATION HISTORY
 # ==========================================
 
-def get_conversation_history(conversation):
+def get_conversation_history(conversation, limit=40):
 
     messages = list(
-        conversation.messages.order_by("-created_at")[:40]
+        conversation.messages.order_by("-created_at")[:limit]
     )
 
     messages.reverse()
@@ -204,12 +206,12 @@ def get_user_messages(messages):
 # LONG-TERM MEMORY
 # ==========================================
 
-def get_memory_context(user, latest):
+def get_memory_context(user, latest, limit=8):
 
     memories = get_relevant_memories(
         user,
         query=latest,
-        limit=8
+        limit=limit
     )
 
     if not memories:
@@ -778,8 +780,9 @@ def handle_exam_situation(text, messages, style):
 
 def generate_response(profile, conversation):
 
+    capabilities = get_capabilities(profile)
     messages = get_conversation_history(
-        conversation
+        conversation, limit=capabilities.fallback_history_messages
     )
 
     user_messages = get_user_messages(
@@ -806,7 +809,8 @@ def generate_response(profile, conversation):
 
     memories = get_memory_context(
         conversation.user,
-        original_latest
+        original_latest,
+        limit=capabilities.fallback_memory_items
     )
 
     emotion = detect_emotion(latest)
@@ -829,6 +833,10 @@ def generate_response(profile, conversation):
             profile
         )
 
+    response = fallback_workflow(profile, latest, emotion)
+    if response:
+        return apply_communication_style(response, profile)
+
     # ======================================
     # MEMORY QUESTIONS
     # ======================================
@@ -844,7 +852,7 @@ def generate_response(profile, conversation):
 
             remembered = [
                 memory["content"]
-                for memory in memories[:4]
+                for memory in memories[:capabilities.fallback_memory_display]
             ]
 
             response = (

@@ -61,6 +61,12 @@ ANTHROPIC_MODEL = os.environ.get(
 )
 
 
+# Optional model routing per paid tier. Retains the configured model unless
+# the deployment owner deliberately selects another model.
+ANTHROPIC_FREE_MODEL = os.environ.get("ANTHROPIC_FREE_MODEL")
+ANTHROPIC_STANDARD_MODEL = os.environ.get("ANTHROPIC_STANDARD_MODEL")
+ANTHROPIC_PREMIUM_MODEL = os.environ.get("ANTHROPIC_PREMIUM_MODEL")
+
 # ==========================================
 # CLOUDINARY
 # ==========================================

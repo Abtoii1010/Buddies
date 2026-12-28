@@ -3,6 +3,7 @@ import anthropic
 from django.conf import settings
 
 from .models import Message
+from .companion_policy import capability_instructions, get_capabilities, get_model
 from .memory_engine import get_relevant_memories, is_sensitive
 
 
@@ -490,12 +491,12 @@ not prevent you from responding appropriately to the situation.
 # MEMORY CONTEXT
 # ==========================================
 
-def build_memory_context(user, latest_message):
+def build_memory_context(user, latest_message, limit=5):
 
     memories = get_relevant_memories(
         user,
         query=latest_message,
-        limit=5,
+        limit=limit,
     )
 
     safe_memories = [
@@ -554,7 +555,8 @@ def generate_ai_response(profile, conversation):
 
     client = get_anthropic_client()
 
-    history = get_ai_history(conversation)
+    capabilities = get_capabilities(profile)
+    history = get_ai_history(conversation, limit=capabilities.history_messages)
 
     if not history:
 
@@ -571,13 +573,14 @@ def generate_ai_response(profile, conversation):
     memory_context = build_memory_context(
         profile.user,
         latest_message,
+        limit=capabilities.memory_items,
     )
 
-    system_prompt += memory_context
+    system_prompt += "\n" + capability_instructions(profile) + memory_context
 
     response = client.messages.create(
-        model=settings.ANTHROPIC_MODEL,
-        max_tokens=500,
+        model=get_model(capabilities),
+        max_tokens=capabilities.max_tokens,
         system=system_prompt,
         messages=history,
     )
