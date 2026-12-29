@@ -406,3 +406,9 @@ class PaystackWebhookEvent(models.Model):
 
     def __str__(self):
         return f"{self.event_type} - {self.event_key}"
+        
+# ==========================================
+# AI USAGE ANALYTICS
+# ==========================================
+
+from .usage_models import AIUsageRecord

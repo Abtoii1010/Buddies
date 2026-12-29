@@ -1,0 +1,726 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+    <title>Buddies Intelligence Display Tests</title>
+
+    <link rel="stylesheet" href="./intelligenceDisplay.css" />
+
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        background: #10101a;
+        color: #eeeeff;
+        font-family: Arial, sans-serif;
+        margin: 0;
+        padding: 25px;
+      }
+
+      h1 {
+        color: #b69cff;
+      }
+
+      h2 {
+        margin-top: 30px;
+      }
+
+      .preview-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+        gap: 20px;
+        margin-bottom: 25px;
+      }
+
+      .preview-box {
+        background: #202034;
+        padding: 20px;
+        border-radius: 12px;
+      }
+
+      .preview-box h3 {
+        margin-top: 0;
+      }
+
+      #summary {
+        background: #202034;
+        padding: 20px;
+        border-radius: 12px;
+        font-size: 22px;
+        margin: 25px 0;
+      }
+
+      .test-result {
+        padding: 12px;
+        margin: 6px 0;
+        border-radius: 6px;
+      }
+
+      .pass {
+        background: #143b2a;
+        color: #82ffb7;
+      }
+
+      .fail {
+        background: #481e28;
+        color: #ff9da9;
+      }
+
+      .test-controls {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin: 20px 0;
+      }
+
+      button {
+        background: #50318b;
+        color: white;
+        border: 1px solid #a17aff;
+        padding: 12px 18px;
+        border-radius: 8px;
+        cursor: pointer;
+      }
+
+      button:hover {
+        background: #6844a8;
+      }
+    </style>
+  </head>
+
+  <body>
+    <h1>Buddies Intelligence Display Tests</h1>
+
+    <p>
+      Testing intelligence badges, subscription changes, capability cards and
+      authentication protection.
+    </p>
+
+    <h2>Intelligence Badge Preview</h2>
+
+    <div class="preview-grid">
+      <div class="preview-box">
+        <h3>Free</h3>
+
+        <div data-buddies-intelligence="free"></div>
+      </div>
+
+      <div class="preview-box">
+        <h3>Standard</h3>
+
+        <div data-buddies-intelligence="standard"></div>
+      </div>
+
+      <div class="preview-box">
+        <h3>Premium</h3>
+
+        <div data-buddies-intelligence="premium"></div>
+      </div>
+    </div>
+
+    <h2>Intelligence Capability Cards</h2>
+
+    <div class="preview-grid">
+      <div id="freeCard"></div>
+
+      <div id="standardCard"></div>
+
+      <div id="premiumCard"></div>
+    </div>
+
+    <h2>Live Subscription Simulation</h2>
+
+    <div class="test-controls">
+      <button id="freeBtn">Free</button>
+
+      <button id="standardBtn">Standard</button>
+
+      <button id="premiumBtn">Premium</button>
+
+      <button id="logoutBtn">Simulate Logout</button>
+    </div>
+
+    <div class="preview-box">
+      <h3 id="currentPlanText">Not authenticated</h3>
+
+      <div id="currentBadge" data-buddies-intelligence="current"></div>
+
+      <br /><br />
+
+      <div
+        id="compactBadge"
+        data-buddies-intelligence="current"
+        data-compact="true"
+        data-show-label="false"
+      ></div>
+
+      <br /><br />
+
+      <div id="currentCapabilityCard"></div>
+    </div>
+
+    <h2>Automated Test Results</h2>
+
+    <div id="summary">Running tests...</div>
+
+    <div id="results"></div>
+
+    <!-- LOAD ACTUAL BUDDIES MODULES -->
+
+    <script src="./featureAccess.js"></script>
+
+    <script src="./intelligenceDisplay.js"></script>
+
+    <script>
+      "use strict";
+
+      const featureEngine = window.BuddiesFeatureAccess;
+
+      const intelligenceEngine = window.BuddiesIntelligenceDisplay;
+
+      const MOCK_INTELLIGENCE_PLANS = {
+        free: {
+          name: "Free",
+          intelligence: "Essential",
+          expertise: "foundational",
+          level: 1,
+          history: 10,
+          memory: 5,
+          tokens: 500,
+          messages: 40,
+          companions: 1,
+        },
+
+        standard: {
+          name: "Standard",
+          intelligence: "Advanced",
+          expertise: "specialized",
+          level: 2,
+          history: 25,
+          memory: 10,
+          tokens: 800,
+          messages: 100,
+          companions: 3,
+        },
+
+        premium: {
+          name: "Premium",
+          intelligence: "Expert",
+          expertise: "advanced",
+          level: 3,
+          history: 50,
+          memory: 20,
+          tokens: 1200,
+          messages: 250,
+          companions: 10,
+        },
+      };
+
+      // ============================================
+      // MOCK SUBSCRIPTION DATA
+      // ============================================
+
+      function buildTestCapabilities(plan) {
+        const data = MOCK_INTELLIGENCE_PLANS[plan];
+
+        return {
+          plan,
+
+          planName: data.name,
+
+          dailyMessageLimit: data.messages,
+
+          companionLimit: data.companions,
+
+          intelligence: {
+            intelligenceLevel: data.level,
+
+            intelligenceName: data.intelligence,
+
+            expertiseLevel: data.expertise,
+
+            historyLimit: data.history,
+
+            memoryLimit: data.memory,
+
+            maxResponseTokens: data.tokens,
+          },
+        };
+      }
+
+      function simulateSubscription(plan, status = "active", expired = false) {
+        const data = MOCK_INTELLIGENCE_PLANS[plan];
+
+        const expiry = new Date(
+          Date.now() + (expired ? -86400000 : 86400000),
+        ).toISOString();
+
+        featureEngine.initialize({
+          success: true,
+
+          user: {
+            id: 999,
+
+            firstName: "Test",
+
+            plan,
+
+            subscriptionStatus: plan === "free" ? "free" : status,
+
+            subscriptionExpiresAt: plan === "free" ? null : expiry,
+
+            activeCompanion: "AI Assistant",
+
+            selectedCompanions: ["AI Assistant"],
+
+            accessibleCompanions: ["AI Assistant"],
+
+            lockedCompanions: [],
+
+            capabilities: {
+              ...buildTestCapabilities(plan),
+
+              messagesUsed: 0,
+
+              messagesRemaining: data.messages,
+
+              canSendMessage: true,
+            },
+
+            planCapabilities: {
+              free: buildTestCapabilities("free"),
+
+              standard: buildTestCapabilities("standard"),
+
+              premium: buildTestCapabilities("premium"),
+            },
+          },
+        });
+      }
+
+      // ============================================
+      // LIVE PREVIEW
+      // ============================================
+
+      function updateLivePreview() {
+        const title = document.getElementById("currentPlanText");
+
+        const card = document.getElementById("currentCapabilityCard");
+
+        if (!featureEngine.isInitialized()) {
+          title.textContent = "Not authenticated";
+
+          card.replaceChildren();
+
+          return;
+        }
+
+        const plan = featureEngine.getCurrentPlan();
+
+        title.textContent = MOCK_INTELLIGENCE_PLANS[plan].name + " Plan";
+
+        intelligenceEngine.renderCapabilityCard(card, plan);
+      }
+
+      window.addEventListener(
+        "buddies:subscription-changed",
+
+        updateLivePreview,
+      );
+
+      document.getElementById("freeBtn").addEventListener("click", () => {
+        simulateSubscription("free");
+      });
+
+      document.getElementById("standardBtn").addEventListener("click", () => {
+        simulateSubscription("standard");
+      });
+
+      document.getElementById("premiumBtn").addEventListener("click", () => {
+        simulateSubscription("premium");
+      });
+
+      document.getElementById("logoutBtn").addEventListener("click", () => {
+        featureEngine.reset();
+      });
+
+      // ============================================
+      // TEST RUNNER
+      // ============================================
+
+      let passed = 0;
+
+      let failed = 0;
+
+      function assert(condition, message) {
+        if (!condition) {
+          throw new Error(message || "Assertion failed");
+        }
+      }
+
+      function test(name, callback) {
+        const row = document.createElement("div");
+
+        row.className = "test-result";
+
+        try {
+          callback();
+
+          passed++;
+
+          row.classList.add("pass");
+
+          row.textContent = "PASS: " + name;
+        } catch (error) {
+          failed++;
+
+          row.classList.add("fail");
+
+          row.textContent = "FAIL: " + name + " — " + error.message;
+
+          console.error(name, error);
+        }
+
+        document.getElementById("results").appendChild(row);
+      }
+
+      function getCurrentBadge() {
+        return document.querySelector(
+          "#currentBadge .buddies-intelligence-badge",
+        );
+      }
+
+      function runTests() {
+        // ========================================
+        // ENGINE INITIALIZATION
+        // ========================================
+
+        test("Feature Access Engine loaded", () => {
+          assert(featureEngine);
+        });
+
+        test("Intelligence Display Engine loaded", () => {
+          assert(intelligenceEngine);
+        });
+
+        test("Three intelligence tiers available", () => {
+          assert(Object.keys(intelligenceEngine.getAllTiers()).length === 3);
+        });
+
+        // ========================================
+        // INTELLIGENCE TIER DEFINITIONS
+        // ========================================
+
+        test("Free tier is Essential", () => {
+          assert(intelligenceEngine.getTier("free").name === "Essential");
+        });
+
+        test("Standard tier is Advanced", () => {
+          assert(intelligenceEngine.getTier("standard").name === "Advanced");
+        });
+
+        test("Premium tier is Expert", () => {
+          assert(intelligenceEngine.getTier("premium").name === "Expert");
+        });
+
+        test("Invalid plan safely defaults to Free", () => {
+          assert(intelligenceEngine.getTier("invalid").plan === "free");
+        });
+
+        test("Plan normalization supports uppercase", () => {
+          assert(intelligenceEngine.getTier("PREMIUM").plan === "premium");
+        });
+
+        // ========================================
+        // BADGE GENERATION
+        // ========================================
+
+        test("Essential badge has correct CSS class", () => {
+          const badge = intelligenceEngine.createBadge({
+            plan: "free",
+          });
+
+          assert(badge.classList.contains("buddies-intelligence-essential"));
+        });
+
+        test("Advanced badge has correct CSS class", () => {
+          const badge = intelligenceEngine.createBadge({
+            plan: "standard",
+          });
+
+          assert(badge.classList.contains("buddies-intelligence-advanced"));
+        });
+
+        test("Expert badge has correct CSS class", () => {
+          const badge = intelligenceEngine.createBadge({
+            plan: "premium",
+          });
+
+          assert(badge.classList.contains("buddies-intelligence-expert"));
+        });
+
+        test("Badge contains accessible label", () => {
+          const badge = intelligenceEngine.createBadge({
+            plan: "premium",
+          });
+
+          assert(badge.getAttribute("aria-label") === "Expert Intelligence");
+        });
+
+        test("Compact badge uses compact styling", () => {
+          const badge = intelligenceEngine.createBadge({
+            plan: "standard",
+
+            compact: true,
+          });
+
+          assert(badge.classList.contains("buddies-intelligence-compact"));
+        });
+
+        test("Badge icon can be disabled", () => {
+          const badge = intelligenceEngine.createBadge({
+            plan: "free",
+
+            showIcon: false,
+          });
+
+          assert(!badge.querySelector(".buddies-intelligence-icon"));
+        });
+
+        test("Compact label omits Intelligence suffix", () => {
+          const badge = intelligenceEngine.createBadge({
+            plan: "premium",
+
+            showLabel: false,
+          });
+
+          assert(
+            badge.querySelector(".buddies-intelligence-label").textContent ===
+              "Expert",
+          );
+        });
+
+        // ========================================
+        // AUTHENTICATION PROTECTION
+        // ========================================
+
+        test("Current badge hidden without authentication", () => {
+          featureEngine.reset();
+
+          assert(!getCurrentBadge());
+        });
+
+        test("Public plan badges remain visible", () => {
+          assert(
+            document.querySelector(
+              '[data-buddies-intelligence="premium"] ' +
+                ".buddies-intelligence-badge",
+            ),
+          );
+        });
+
+        // ========================================
+        // FREE SUBSCRIPTION
+        // ========================================
+
+        test("Free subscription displays Essential", () => {
+          simulateSubscription("free");
+
+          assert(getCurrentBadge().dataset.intelligencePlan === "free");
+        });
+
+        test("Free history limit is ten", () => {
+          assert(intelligenceEngine.getCapabilities().historyLimit === 10);
+        });
+
+        test("Free memory limit is five", () => {
+          assert(intelligenceEngine.getCapabilities().memoryLimit === 5);
+        });
+
+        test("Free response token limit is 500", () => {
+          assert(
+            intelligenceEngine.getCapabilities().maxResponseTokens === 500,
+          );
+        });
+
+        // ========================================
+        // STANDARD SUBSCRIPTION
+        // ========================================
+
+        test("Standard upgrade automatically updates badge", () => {
+          simulateSubscription("standard");
+
+          assert(getCurrentBadge().dataset.intelligencePlan === "standard");
+        });
+
+        test("Standard history limit is 25", () => {
+          assert(intelligenceEngine.getCapabilities().historyLimit === 25);
+        });
+
+        test("Standard memory limit is ten", () => {
+          assert(intelligenceEngine.getCapabilities().memoryLimit === 10);
+        });
+
+        test("Standard response token limit is 800", () => {
+          assert(
+            intelligenceEngine.getCapabilities().maxResponseTokens === 800,
+          );
+        });
+
+        // ========================================
+        // PREMIUM SUBSCRIPTION
+        // ========================================
+
+        test("Premium upgrade automatically updates badge", () => {
+          simulateSubscription("premium");
+
+          assert(getCurrentBadge().dataset.intelligencePlan === "premium");
+        });
+
+        test("Premium history limit is 50", () => {
+          assert(intelligenceEngine.getCapabilities().historyLimit === 50);
+        });
+
+        test("Premium memory limit is 20", () => {
+          assert(intelligenceEngine.getCapabilities().memoryLimit === 20);
+        });
+
+        test("Premium response token limit is 1200", () => {
+          assert(
+            intelligenceEngine.getCapabilities().maxResponseTokens === 1200,
+          );
+        });
+
+        // ========================================
+        // CAPABILITY CARDS
+        // ========================================
+
+        test("Capability card contains intelligence badge", () => {
+          const card = intelligenceEngine.createCapabilityCard("premium");
+
+          assert(card.querySelector(".buddies-intelligence-expert"));
+        });
+
+        test("Capability card contains three capability rows", () => {
+          const card = intelligenceEngine.createCapabilityCard("standard");
+
+          assert(
+            card.querySelectorAll(".buddies-intelligence-capability").length ===
+              3,
+          );
+        });
+
+        test("Capability card displays correct history limit", () => {
+          const card = intelligenceEngine.createCapabilityCard("premium");
+
+          assert(card.textContent.includes("50 messages"));
+        });
+
+        test("Capability card displays correct memory limit", () => {
+          const card = intelligenceEngine.createCapabilityCard("premium");
+
+          assert(card.textContent.includes("Up to 20"));
+        });
+
+        test("Repeated rendering does not duplicate badges", () => {
+          intelligenceEngine.refresh();
+
+          intelligenceEngine.refresh();
+
+          assert(
+            document.querySelectorAll(
+              "#currentBadge .buddies-intelligence-badge",
+            ).length === 1,
+          );
+        });
+
+        // ========================================
+        // DOWNGRADE AND EXPIRY
+        // ========================================
+
+        test("Downgrade automatically restores Essential badge", () => {
+          simulateSubscription("free");
+
+          assert(getCurrentBadge().dataset.intelligencePlan === "free");
+        });
+
+        test("Expired Premium subscription displays Essential", () => {
+          simulateSubscription("premium", "active", true);
+
+          assert(getCurrentBadge().dataset.intelligencePlan === "free");
+        });
+
+        test("Cancelled unexpired Standard retains Advanced", () => {
+          simulateSubscription("standard", "cancelled");
+
+          assert(getCurrentBadge().dataset.intelligencePlan === "standard");
+        });
+
+        // ========================================
+        // LOGOUT
+        // ========================================
+
+        test("Logout removes authenticated intelligence badge", () => {
+          featureEngine.reset();
+
+          assert(!getCurrentBadge());
+        });
+
+        test("Logout removes authenticated capability card", () => {
+          assert(
+            document.getElementById("currentCapabilityCard").children.length ===
+              0,
+          );
+        });
+
+        test("Public Expert badge remains visible after logout", () => {
+          assert(
+            document.querySelector(
+              '[data-buddies-intelligence="premium"] ' +
+                ".buddies-intelligence-expert",
+            ),
+          );
+        });
+
+        // ========================================
+        // FINAL RESULTS
+        // ========================================
+
+        const total = passed + failed;
+
+        const summary = document.getElementById("summary");
+
+        summary.textContent = `${passed}/${total} tests passed — ${failed} failed`;
+
+        summary.style.color = failed === 0 ? "#82ffb7" : "#ff9da9";
+
+        console.log(
+          "BUDDIES INTELLIGENCE DISPLAY TEST RESULTS",
+
+          {
+            passed,
+            failed,
+            total,
+          },
+        );
+
+        // Leave Standard active for visual inspection.
+
+        simulateSubscription("standard");
+
+        intelligenceEngine.renderCapabilityCard("#freeCard", "free");
+
+        intelligenceEngine.renderCapabilityCard("#standardCard", "standard");
+
+        intelligenceEngine.renderCapabilityCard("#premiumCard", "premium");
+      }
+
+      runTests();
+    </script>
+  </body>
+</html>

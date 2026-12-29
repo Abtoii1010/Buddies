@@ -1,0 +1,919 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+    <title>Buddies Settings Intelligence Tests</title>
+
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        background: #10101a;
+        color: #eeeeff;
+        font-family: Arial, sans-serif;
+        padding: 25px;
+        margin: 0;
+      }
+
+      h1 {
+        color: #b69cff;
+      }
+
+      #summary {
+        background: #202034;
+        padding: 20px;
+        border-radius: 12px;
+        font-size: 23px;
+        font-weight: bold;
+        margin: 20px 0;
+      }
+
+      .test-result {
+        padding: 12px;
+        margin: 7px 0;
+        border-radius: 7px;
+      }
+
+      .pass {
+        background: #143b2a;
+        color: #82ffb7;
+      }
+
+      .fail {
+        background: #481e28;
+        color: #ff9da9;
+      }
+
+      iframe {
+        display: none;
+      }
+    </style>
+  </head>
+
+  <body>
+    <h1>Buddies Settings Intelligence Tests</h1>
+
+    <p>
+      Testing subscription intelligence, capability comparisons, authentication
+      and Settings synchronization.
+    </p>
+
+    <div id="summary">Preparing test environment...</div>
+
+    <div id="results"></div>
+
+    <script>
+      "use strict";
+
+      let passed = 0;
+      let failed = 0;
+
+      let testWindow;
+      let testDocument;
+
+      const summary = document.getElementById("summary");
+
+      const results = document.getElementById("results");
+
+      // ============================================
+      // TEST UTILITIES
+      // ============================================
+
+      function assert(condition, message) {
+        if (!condition) {
+          throw new Error(message || "Assertion failed");
+        }
+      }
+
+      function wait(ms = 50) {
+        return new Promise((resolve) => setTimeout(resolve, ms));
+      }
+
+      async function test(name, callback) {
+        const row = document.createElement("div");
+
+        row.className = "test-result";
+
+        try {
+          await callback();
+
+          passed++;
+
+          row.classList.add("pass");
+
+          row.textContent = "PASS: " + name;
+        } catch (error) {
+          failed++;
+
+          row.classList.add("fail");
+
+          row.textContent = "FAIL: " + name + " — " + error.message;
+
+          console.error(name, error);
+        }
+
+        results.appendChild(row);
+
+        summary.textContent = `${passed} passed — ${failed} failed`;
+      }
+
+      function element(id) {
+        return testDocument.getElementById(id);
+      }
+
+      function getFeatureEngine() {
+        return testWindow.BuddiesFeatureAccess;
+      }
+
+      function getDisplayEngine() {
+        return testWindow.BuddiesIntelligenceDisplay;
+      }
+
+      function getSettingsEngine() {
+        return testWindow.BuddiesSettingsIntelligence;
+      }
+
+      function getProfile() {
+        return getSettingsEngine().getProfile();
+      }
+
+      function getCapabilities() {
+        return getProfile().capabilities;
+      }
+
+      function getBadge() {
+        return element("settingsIntelligenceBadge").querySelector(
+          ".buddies-intelligence-badge",
+        );
+      }
+
+      function getComparisonCards() {
+        return Array.from(
+          element("settingsIntelligenceComparison").querySelectorAll(
+            ".settings-intelligence-comparison-item",
+          ),
+        );
+      }
+
+      function getComparisonCard(plan) {
+        return getComparisonCards().find((card) => card.dataset.plan === plan);
+      }
+
+      function getCurrentComparisonCard() {
+        return element("settingsIntelligenceComparison").querySelector(
+          ".current-plan",
+        );
+      }
+
+      function numericText(target) {
+        return Number(target.textContent.replace(/[^\d]/g, ""));
+      }
+
+      // ============================================
+      // PREPARE ISOLATED TEST ENVIRONMENT
+      // ============================================
+
+      async function prepareEnvironment() {
+        const parser = new DOMParser();
+
+        const response = await fetch("./test-dashboard-integration.html", {
+          cache: "no-store",
+        });
+
+        assert(response.ok, "Dashboard integration test could not be loaded.");
+
+        const parsed = parser.parseFromString(
+          await response.text(),
+          "text/html",
+        );
+
+        // Remove the original test runner.
+        // Preserve the original simulated backend.
+
+        const runner = Array.from(parsed.querySelectorAll("script")).find(
+          (script) =>
+            !script.src &&
+            script.textContent.includes("async function runTests()"),
+        );
+
+        assert(runner, "Original Dashboard test runner not found.");
+
+        runner.remove();
+
+        // Obtain the actual upgraded Dashboard HTML.
+
+        const dashboardResponse = await fetch("./DASHBOARD/index.html", {
+          cache: "no-store",
+        });
+
+        assert(dashboardResponse.ok, "Dashboard HTML could not be loaded.");
+
+        const dashboardHTML = parser.parseFromString(
+          await dashboardResponse.text(),
+          "text/html",
+        );
+
+        // Import actual intelligence interface elements.
+
+        const fixture = parsed.getElementById("test-fixtures");
+
+        assert(fixture, "Dashboard test fixture not found.");
+
+        [
+          "activeIntelligenceBadge",
+          "dashboardIntelligenceOverview",
+          "settingsIntelligenceSection",
+        ].forEach((id) => {
+          const original = dashboardHTML.getElementById(id);
+
+          assert(original, "Missing Dashboard element: " + id);
+
+          fixture.appendChild(parsed.importNode(original, true));
+        });
+
+        // Load centralized intelligence before Dashboard.
+
+        const dashboardScript = Array.from(
+          parsed.querySelectorAll("script"),
+        ).find(
+          (script) => script.getAttribute("src") === "./DASHBOARD/index.js",
+        );
+
+        assert(dashboardScript, "Dashboard JavaScript not found.");
+
+        const intelligenceScript = parsed.createElement("script");
+
+        intelligenceScript.src = "./intelligenceDisplay.js";
+
+        dashboardScript.parentNode.insertBefore(
+          intelligenceScript,
+          dashboardScript,
+        );
+
+        // Load actual stylesheets.
+
+        ["./DASHBOARD/index.css", "./intelligenceDisplay.css"].forEach(
+          (path) => {
+            const stylesheet = parsed.createElement("link");
+
+            stylesheet.rel = "stylesheet";
+
+            stylesheet.href = path;
+
+            parsed.head.appendChild(stylesheet);
+          },
+        );
+
+        // Prevent test storage from affecting real accounts.
+
+        const storageScript = parsed.createElement("script");
+
+        storageScript.textContent = `
+                (() => {
+
+                    function createStorage() {
+
+                        const values = new Map();
+
+                        return {
+
+                            getItem(key) {
+
+                                key = String(key);
+
+                                return values.has(key)
+                                    ? values.get(key)
+                                    : null;
+                            },
+
+                            setItem(key, value) {
+
+                                values.set(
+                                    String(key),
+                                    String(value)
+                                );
+                            },
+
+                            removeItem(key) {
+
+                                values.delete(String(key));
+                            },
+
+                            clear() {
+
+                                values.clear();
+                            }
+                        };
+                    }
+
+                    Object.defineProperty(
+                        window,
+                        "localStorage",
+                        { value: createStorage() }
+                    );
+
+                    Object.defineProperty(
+                        window,
+                        "sessionStorage",
+                        { value: createStorage() }
+                    );
+
+                })();
+            `;
+
+        parsed.head.prepend(storageScript);
+
+        // Create isolated browser environment.
+
+        const frame = document.createElement("iframe");
+
+        const loaded = new Promise((resolve, reject) => {
+          frame.addEventListener("load", resolve, { once: true });
+
+          frame.addEventListener("error", reject, { once: true });
+        });
+
+        frame.srcdoc = "<!DOCTYPE html>" + parsed.documentElement.outerHTML;
+
+        document.body.appendChild(frame);
+
+        await loaded;
+
+        testWindow = frame.contentWindow;
+
+        testDocument = frame.contentDocument;
+
+        // Wait for real Dashboard and Settings initialization.
+
+        let ready = false;
+
+        for (let i = 0; i < 100; i++) {
+          if (
+            getFeatureEngine()?.isInitialized() &&
+            getSettingsEngine() &&
+            testWindow.BuddiesDashboardSettings?.isAuthenticated() &&
+            getProfile()
+          ) {
+            ready = true;
+
+            break;
+          }
+
+          await wait(30);
+        }
+
+        assert(ready, "Dashboard and Settings initialization failed.");
+
+        await wait(100);
+      }
+
+      // ============================================
+      // SUBSCRIPTION SIMULATION
+      // ============================================
+
+      async function simulatePlan(
+        plan,
+        status = "active",
+        expiresIn = 86400000,
+      ) {
+        const expiry = new Date(Date.now() + expiresIn).toISOString();
+
+        testWindow.eval(`
+
+                mockAuthenticated = true;
+
+                mockPlan = ${JSON.stringify(plan)};
+
+                mockSubscriptionStatus =
+                    ${JSON.stringify(status)};
+
+                mockExpiry = ${JSON.stringify(expiry)};
+
+            `);
+
+        const loaded = await testWindow.loadDashboard();
+
+        assert(loaded, "Dashboard subscription refresh failed.");
+
+        await wait(100);
+      }
+
+      function verifyPlan(plan, intelligenceName) {
+        assert(
+          getProfile()?.plan === plan,
+          "Incorrect effective subscription plan.",
+        );
+
+        assert(getBadge(), "Intelligence badge missing.");
+
+        assert(
+          getBadge().dataset.intelligencePlan === plan,
+          "Incorrect intelligence badge plan.",
+        );
+
+        assert(
+          element("settingsIntelligenceTitle").textContent.trim() ===
+            intelligenceName + " Intelligence",
+          "Incorrect intelligence title.",
+        );
+
+        assert(
+          element("settingsIntelligenceSection").dataset.intelligencePlan ===
+            plan,
+          "Incorrect section plan.",
+        );
+      }
+
+      // ============================================
+      // MAIN TEST SUITE
+      // ============================================
+
+      async function runTests() {
+        await prepareEnvironment();
+
+        // ========================================
+        // INITIALIZATION — 6 TESTS
+        // ========================================
+
+        await test("Feature Access Engine loaded", () => {
+          assert(getFeatureEngine());
+        });
+
+        await test("Central Intelligence Engine loaded", () => {
+          assert(getDisplayEngine());
+        });
+
+        await test("Settings Intelligence Engine loaded", () => {
+          assert(getSettingsEngine());
+        });
+
+        await test("Settings authentication initialized", () => {
+          assert(testWindow.BuddiesDashboardSettings.isAuthenticated());
+        });
+
+        await test("Settings intelligence section exists", () => {
+          assert(element("settingsIntelligenceSection"));
+        });
+
+        await test("Authenticated intelligence section visible", () => {
+          assert(!element("settingsIntelligenceSection").hidden);
+        });
+
+        // ========================================
+        // FREE INTELLIGENCE — 10 TESTS
+        // ========================================
+
+        await test("Free subscription recognized", async () => {
+          await simulatePlan("free");
+
+          verifyPlan("free", "Essential");
+        });
+
+        await test("Free intelligence is Essential", () => {
+          assert(getProfile().tier.name === "Essential");
+        });
+
+        await test("Free expertise is Foundational", () => {
+          assert(getCapabilities().expertise.toLowerCase() === "foundational");
+        });
+
+        await test("Free conversation context is 10", () => {
+          assert(getCapabilities().historyLimit === 10);
+        });
+
+        await test("Free memory capacity is 5", () => {
+          assert(getCapabilities().memoryLimit === 5);
+        });
+
+        await test("Free response token limit is 500", () => {
+          assert(getCapabilities().maxResponseTokens === 500);
+
+          assert(numericText(element("settingsResponseLimit")) === 500);
+        });
+
+        await test("Essential badge styling applied", () => {
+          assert(
+            getBadge().classList.contains("buddies-intelligence-essential"),
+          );
+        });
+
+        await test("Free upgrade recommendation visible", () => {
+          assert(!element("settingsIntelligenceUpgrade").hidden);
+        });
+
+        await test("Free upgrade recommends Advanced Intelligence", () => {
+          assert(
+            element("settingsIntelligenceUpgradeTitle").textContent.includes(
+              "Advanced Intelligence",
+            ),
+          );
+        });
+
+        await test("Free Premium notice remains hidden", () => {
+          assert(element("settingsIntelligencePremiumNotice").hidden);
+        });
+
+        // ========================================
+        // STANDARD INTELLIGENCE — 10 TESTS
+        // ========================================
+
+        await test("Standard subscription recognized", async () => {
+          await simulatePlan("standard");
+
+          verifyPlan("standard", "Advanced");
+        });
+
+        await test("Standard intelligence is Advanced", () => {
+          assert(getProfile().tier.name === "Advanced");
+        });
+
+        await test("Standard expertise is Specialized", () => {
+          assert(getCapabilities().expertise.toLowerCase() === "specialized");
+        });
+
+        await test("Standard conversation context is 25", () => {
+          assert(getCapabilities().historyLimit === 25);
+        });
+
+        await test("Standard memory capacity is 10", () => {
+          assert(getCapabilities().memoryLimit === 10);
+        });
+
+        await test("Standard response token limit is 800", () => {
+          assert(getCapabilities().maxResponseTokens === 800);
+
+          assert(numericText(element("settingsResponseLimit")) === 800);
+        });
+
+        await test("Advanced badge styling applied", () => {
+          assert(
+            getBadge().classList.contains("buddies-intelligence-advanced"),
+          );
+        });
+
+        await test("Standard upgrade recommendation visible", () => {
+          assert(!element("settingsIntelligenceUpgrade").hidden);
+        });
+
+        await test("Standard upgrade recommends Expert Intelligence", () => {
+          assert(
+            element("settingsIntelligenceUpgradeTitle").textContent.includes(
+              "Expert Intelligence",
+            ),
+          );
+        });
+
+        await test("Standard Premium notice remains hidden", () => {
+          assert(element("settingsIntelligencePremiumNotice").hidden);
+        });
+
+        // ========================================
+        // PREMIUM INTELLIGENCE — 10 TESTS
+        // ========================================
+
+        await test("Premium subscription recognized", async () => {
+          await simulatePlan("premium");
+
+          verifyPlan("premium", "Expert");
+        });
+
+        await test("Premium intelligence is Expert", () => {
+          assert(getProfile().tier.name === "Expert");
+        });
+
+        await test("Premium expertise is Advanced", () => {
+          assert(getCapabilities().expertise.toLowerCase() === "advanced");
+        });
+
+        await test("Premium conversation context is 50", () => {
+          assert(getCapabilities().historyLimit === 50);
+        });
+
+        await test("Premium memory capacity is 20", () => {
+          assert(getCapabilities().memoryLimit === 20);
+        });
+
+        await test("Premium response token limit is 1200", () => {
+          assert(getCapabilities().maxResponseTokens === 1200);
+
+          assert(numericText(element("settingsResponseLimit")) === 1200);
+        });
+
+        await test("Expert badge styling applied", () => {
+          assert(getBadge().classList.contains("buddies-intelligence-expert"));
+        });
+
+        await test("Premium upgrade recommendation hidden", () => {
+          assert(element("settingsIntelligenceUpgrade").hidden);
+        });
+
+        await test("Premium intelligence notice visible", () => {
+          assert(!element("settingsIntelligencePremiumNotice").hidden);
+        });
+
+        await test("Premium capability card displays memory capacity", () => {
+          assert(
+            element("settingsIntelligenceCapabilities").textContent.includes(
+              "Up to 20",
+            ),
+          );
+        });
+
+        // ========================================
+        // PLAN COMPARISON — 12 TESTS
+        // ========================================
+
+        await test("Exactly three comparison cards rendered", () => {
+          assert(getComparisonCards().length === 3);
+        });
+
+        await test("Free comparison card exists", () => {
+          assert(getComparisonCard("free"));
+        });
+
+        await test("Standard comparison card exists", () => {
+          assert(getComparisonCard("standard"));
+        });
+
+        await test("Premium comparison card exists", () => {
+          assert(getComparisonCard("premium"));
+        });
+
+        await test("Free comparison response limit is correct", () => {
+          assert(
+            numericText(
+              getComparisonCard("free").querySelector(
+                ".settings-comparison-response strong",
+              ),
+            ) === 500,
+          );
+        });
+
+        await test("Standard comparison response limit is correct", () => {
+          assert(
+            numericText(
+              getComparisonCard("standard").querySelector(
+                ".settings-comparison-response strong",
+              ),
+            ) === 800,
+          );
+        });
+
+        await test("Premium comparison response limit is correct", () => {
+          assert(
+            numericText(
+              getComparisonCard("premium").querySelector(
+                ".settings-comparison-response strong",
+              ),
+            ) === 1200,
+          );
+        });
+
+        await test("Only one comparison card marked current", () => {
+          assert(
+            element("settingsIntelligenceComparison").querySelectorAll(
+              ".current-plan",
+            ).length === 1,
+          );
+        });
+
+        await test("Premium comparison card highlighted", () => {
+          assert(getCurrentComparisonCard().dataset.plan === "premium");
+        });
+
+        await test("Current comparison card has accessibility indicator", () => {
+          assert(
+            getCurrentComparisonCard().getAttribute("aria-current") === "true",
+          );
+        });
+
+        await test("Current plan label displayed", () => {
+          assert(
+            getCurrentComparisonCard().textContent.includes(
+              "Your current plan",
+            ),
+          );
+        });
+
+        await test("Repeated rendering does not duplicate comparison cards", () => {
+          getSettingsEngine().render();
+
+          getSettingsEngine().render();
+
+          getSettingsEngine().render();
+
+          assert(getComparisonCards().length === 3);
+
+          assert(
+            element("settingsIntelligenceBadge").querySelectorAll(
+              ".buddies-intelligence-badge",
+            ).length === 1,
+          );
+        });
+
+        // ========================================
+        // SUBSCRIPTION TRANSITIONS — 7 TESTS
+        // ========================================
+
+        await test("Premium downgrade updates Settings intelligence", async () => {
+          await simulatePlan("standard");
+
+          verifyPlan("standard", "Advanced");
+
+          assert(getCurrentComparisonCard().dataset.plan === "standard");
+        });
+
+        await test("Standard downgrade restores Essential Intelligence", async () => {
+          await simulatePlan("free");
+
+          verifyPlan("free", "Essential");
+
+          assert(getCurrentComparisonCard().dataset.plan === "free");
+        });
+
+        await test("Free upgrade restores Expert Intelligence", async () => {
+          await simulatePlan("premium");
+
+          verifyPlan("premium", "Expert");
+        });
+
+        await test("Expired Premium falls back to Essential", async () => {
+          await simulatePlan("premium", "active", -10000);
+
+          verifyPlan("free", "Essential");
+        });
+
+        await test("Cancelled unexpired Standard retains Advanced", async () => {
+          await simulatePlan("standard", "cancelled");
+
+          verifyPlan("standard", "Advanced");
+        });
+
+        await test("Automatic subscription expiry updates Settings", async () => {
+          await simulatePlan("premium", "active", 1200);
+
+          verifyPlan("premium", "Expert");
+
+          let expired = false;
+
+          for (let i = 0; i < 100; i++) {
+            if (
+              getProfile()?.plan === "free" &&
+              getBadge()?.dataset.intelligencePlan === "free"
+            ) {
+              expired = true;
+
+              break;
+            }
+
+            await wait(100);
+          }
+
+          assert(
+            expired,
+            "Automatic subscription expiry did not update Settings.",
+          );
+        });
+
+        await test("Automatic expiry updates comparison highlighting", () => {
+          assert(getCurrentComparisonCard().dataset.plan === "free");
+
+          assert(numericText(element("settingsResponseLimit")) === 500);
+        });
+
+        // ========================================
+        // SETTINGS REGRESSION — 5 TESTS
+        // ========================================
+
+        await test("Account information remains available", () => {
+          assert(element("settingsEmail").value === "test@example.invalid");
+        });
+
+        await test("Settings subscription matches intelligence plan", () => {
+          assert(
+            element("settingsPlan").textContent.toLowerCase() ===
+              getProfile().plan,
+          );
+        });
+
+        await test("Memory management remains functional", async () => {
+          await testWindow.BuddiesDashboardSettings.refresh();
+
+          assert(
+            element("settingsMemoryList").textContent.includes(
+              "learn programming",
+            ),
+          );
+        });
+
+        await test("Clearing saved memories preserves intelligence", async () => {
+          element("clearAllMemoriesBtn").click();
+
+          await wait(250);
+
+          assert(testWindow.eval("mockMemories.length === 0"));
+
+          verifyPlan("free", "Essential");
+        });
+
+        await test("Dashboard and Settings intelligence remain synchronized", async () => {
+          await simulatePlan("premium");
+
+          assert(
+            testWindow.BuddiesDashboardIntelligence.getProfile().plan ===
+              getProfile().plan,
+          );
+        });
+
+        // ========================================
+        // AUTHENTICATION CLEANUP — 10 TESTS
+        // ========================================
+
+        await test("Unauthorized request clears authentication", async () => {
+          testWindow.eval(`
+                    mockAuthenticated = false;
+                `);
+
+          await testWindow.loadDashboard();
+
+          await wait(100);
+
+          assert(!getFeatureEngine().isInitialized());
+        });
+
+        await test("Unauthorized Settings intelligence profile removed", () => {
+          assert(getProfile() === null);
+        });
+
+        await test("Unauthorized intelligence section hidden", () => {
+          assert(element("settingsIntelligenceSection").hidden);
+        });
+
+        await test("Unauthorized intelligence badge removed", () => {
+          assert(getBadge() === null);
+        });
+
+        await test("Unauthorized capability card removed", () => {
+          assert(
+            element("settingsIntelligenceCapabilities").children.length === 0,
+          );
+        });
+
+        await test("Unauthorized comparison cards removed", () => {
+          assert(getComparisonCards().length === 0);
+        });
+
+        await test("Unauthorized response token value cleared", () => {
+          assert(element("settingsResponseLimit").textContent === "--");
+        });
+
+        await test("Unauthorized upgrade recommendation hidden", () => {
+          assert(element("settingsIntelligenceUpgrade").hidden);
+        });
+
+        await test("Unauthorized Premium notice hidden", () => {
+          assert(element("settingsIntelligencePremiumNotice").hidden);
+        });
+
+        await test("Unauthenticated rendering cannot restore intelligence", () => {
+          const rendered = getSettingsEngine().render();
+
+          assert(rendered === false);
+
+          assert(element("settingsIntelligenceSection").hidden);
+
+          assert(getComparisonCards().length === 0);
+        });
+
+        // ========================================
+        // FINAL RESULTS
+        // ========================================
+
+        const total = passed + failed;
+
+        summary.textContent = `${passed}/${total} tests passed — ${failed} failed`;
+
+        summary.style.color = failed === 0 ? "#82ffb7" : "#ff9da9";
+
+        console.log("BUDDIES SETTINGS INTELLIGENCE RESULTS", {
+          passed,
+          failed,
+          total,
+        });
+      }
+
+      runTests().catch((error) => {
+        summary.textContent = "Test environment error: " + error.message;
+
+        summary.style.color = "#ff9da9";
+
+        console.error(error);
+      });
+    </script>
+  </body>
+</html>

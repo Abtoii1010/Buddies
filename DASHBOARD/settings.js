@@ -5,27 +5,166 @@
 (function () {
   "use strict";
 
-  const SETTINGS_API_URL = "https://buddies-6c8q.onrender.com/api/accounts/";
+  const SETTINGS_API_URL =
+    ["localhost", "127.0.0.1"].includes(window.location.hostname)
+      ? "http://127.0.0.1:8000/api/accounts/"
+      : "https://buddies-6c8q.onrender.com/api/accounts/";
 
   let settingsCSRFToken = null;
   let currentSettingsUser = null;
   let settingsLoaded = false;
   let loadingSettings = false;
+  let memoryRequestVersion = 0;
 
   const $ = (id) => document.getElementById(id);
+
+  // =====================================================
+  // BUDDIES SETTINGS SUBSCRIPTION INTEGRATION 1.0
+  // =====================================================
+
+  function getSettingsFeatureAccess() {
+    return window.BuddiesFeatureAccess;
+  }
+
+  function settingsIsAuthenticated() {
+    return Boolean(
+      currentSettingsUser &&
+      getSettingsFeatureAccess()?.isInitialized()
+    );
+  }
+
+  function clearSettingsSubscription() {
+    clearSettingsIntelligence();
+
+    memoryRequestVersion++;
+
+    currentSettingsUser = null;
+    settingsCSRFToken = null;
+    settingsLoaded = false;
+
+    [
+      "settingsFirstName",
+      "settingsLastName",
+      "settingsEmail",
+      "settingsDob",
+      "settingsGender",
+    ].forEach((id) => {
+      const field = $(id);
+
+      if (field) {
+        field.value = "";
+      }
+    });
+
+    $("passwordSettingsForm")?.reset();
+
+    [
+      "settingsPlan",
+      "settingsSubscriptionStatus",
+      "settingsSubscriptionExpiry",
+    ].forEach((id) => {
+      const element = $(id);
+
+      if (element) {
+        element.textContent = "Not signed in";
+      }
+    });
+
+    const notice = $("settingsCancellationNotice");
+
+    if (notice) {
+      notice.textContent = "Please sign in to view your subscription.";
+    }
+
+    const memories = $("settingsMemoryList");
+
+    if (memories) {
+      memories.textContent = "Sign in to view your saved memories.";
+    }
+
+    updateSettingsControls();
+  }
+
+  function handleSettingsAuthenticationFailure() {
+    clearSettingsSubscription();
+
+    if (typeof clearDashboardSubscription === "function") {
+      clearDashboardSubscription();
+    } else {
+      getSettingsFeatureAccess()?.reset();
+    }
+  }
+
+  function updateSettingsControls() {
+    const authenticated = settingsIsAuthenticated();
+
+    [
+      "accountSettingsForm",
+      "passwordSettingsForm",
+    ].forEach((id) => {
+      const form = $(id);
+
+      if (!form) return;
+
+      form.querySelectorAll(
+        "button, input, select, textarea"
+      ).forEach((element) => {
+        element.disabled =
+          !authenticated || element.id === "settingsEmail";
+      });
+    });
+
+    [
+      "refreshMemoriesBtn",
+      "clearAllMemoriesBtn",
+      "togglePasswordEditor",
+      "settingsLogoutBtn",
+    ].forEach((id) => {
+      const button = $(id);
+
+      if (button) {
+        button.disabled = !authenticated;
+      }
+    });
+  }
+
+  function synchronizeSettingsUser() {
+    if (
+      typeof currentUser === "undefined" ||
+      !currentUser ||
+      !getSettingsFeatureAccess()?.isInitialized()
+    ) {
+      clearSettingsSubscription();
+      return false;
+    }
+
+    currentSettingsUser = currentUser;
+
+    populateAccountSettings();
+    populateSubscriptionSettings();
+    updateSettingsControls();
+
+    return true;
+  }
+
 
   // ==========================================
   // API HELPERS
   // ==========================================
 
   async function getCSRFToken() {
-    if (settingsCSRFToken) {
-      return settingsCSRFToken;
-    }
+    const version = getDashboardAuthVersion();
+
+    assertDashboardSession(version);
 
     const response = await fetch(`${SETTINGS_API_URL}csrf/`, {
       credentials: "include",
     });
+
+    if (response.status === 401) {
+      handleSettingsAuthenticationFailure();
+      throw new Error("Your login session has expired.");
+    }
 
     const data = await response.json();
 
@@ -33,12 +172,22 @@
       throw new Error("Unable to establish a secure connection.");
     }
 
+    assertDashboardSession(version);
+
     settingsCSRFToken = data.csrfToken;
 
     return settingsCSRFToken;
   }
 
   async function apiRequest(endpoint, method = "GET", payload = null) {
+    if (!settingsIsAuthenticated()) {
+      throw new Error("Please sign in to continue.");
+    }
+
+    const version = getDashboardAuthVersion();
+
+    assertDashboardSession(version);
+
     const options = {
       method,
       credentials: "include",
@@ -54,7 +203,19 @@
       options.body = JSON.stringify(payload);
     }
 
+    assertDashboardSession(version);
+
     const response = await fetch(`${SETTINGS_API_URL}${endpoint}`, options);
+
+    assertDashboardSession(version);
+
+    if (response.status === 401) {
+      handleSettingsAuthenticationFailure();
+
+      throw new Error(
+        "Your login session has expired. Please log in again."
+      );
+    }
 
     let data;
 
@@ -63,6 +224,8 @@
     } catch {
       throw new Error("The server returned an invalid response.");
     }
+
+    assertDashboardSession(version);
 
     if (!response.ok || data.success === false) {
       throw new Error(
@@ -149,20 +312,23 @@
     loadingSettings = true;
 
     try {
-      const data = await apiRequest("me/");
+      if (typeof loadDashboard !== "function") {
+        throw new Error("Dashboard account service is unavailable.");
+      }
 
-      currentSettingsUser = data.user;
+      const loaded = await loadDashboard();
 
-      if (!currentSettingsUser) {
+      if (!loaded && !settingsIsAuthenticated()) {
         throw new Error("Unable to load your account.");
       }
 
-      populateAccountSettings();
-      populateSubscriptionSettings();
+      if (!synchronizeSettingsUser()) {
+        throw new Error("Please sign in to view your settings.");
+      }
 
       await loadMemories();
 
-      settingsLoaded = true;
+      settingsLoaded = settingsIsAuthenticated();
     } catch (error) {
       console.error("Settings loading error:", error);
 
@@ -264,7 +430,7 @@
       showMessage("accountSettingsMessage", error.message);
     } finally {
       if (button) {
-        button.disabled = false;
+        button.disabled = !settingsIsAuthenticated();
         button.textContent = "Save Changes";
       }
     }
@@ -407,7 +573,7 @@
       showMessage("passwordSettingsMessage", error.message);
     } finally {
       if (button) {
-        button.disabled = false;
+        button.disabled = !settingsIsAuthenticated();
         button.textContent = "Update Password";
       }
     }
@@ -417,19 +583,347 @@
   // SUBSCRIPTION
   // ==========================================
 
+
+  // =====================================================
+  // BUDDIES SETTINGS INTELLIGENCE 1.0
+  // =====================================================
+
+  function getSettingsIntelligenceDisplay() {
+    return window.BuddiesIntelligenceDisplay;
+  }
+
+
+  function getSettingsIntelligenceProfile() {
+
+    if (!settingsIsAuthenticated()) {
+      return null;
+    }
+
+    const engine = getSettingsFeatureAccess();
+
+    const display = getSettingsIntelligenceDisplay();
+
+    if (!engine || !display) {
+      return null;
+    }
+
+    const plan = engine.getCurrentPlan();
+
+    return {
+      plan,
+      tier: display.getTier(plan),
+      capabilities: display.getCapabilities(plan),
+    };
+  }
+
+
+  function setSettingsIntelligenceText(id, value) {
+
+    const element = $(id);
+
+    if (element) {
+      element.textContent = String(value ?? "");
+    }
+  }
+
+
+  function formatSettingsIntelligenceNumber(value) {
+
+    if (
+      value === null ||
+      value === undefined ||
+      value === ""
+    ) {
+      return "--";
+    }
+
+    const number = Number(value);
+
+    return Number.isFinite(number) && number >= 0
+      ? number.toLocaleString()
+      : "--";
+  }
+
+
+  function clearSettingsIntelligence() {
+
+    [
+      "settingsIntelligenceBadge",
+      "settingsIntelligenceCapabilities",
+      "settingsIntelligenceComparison",
+    ].forEach((id) => {
+      $(id)?.replaceChildren();
+    });
+
+    [
+      "settingsIntelligenceSection",
+      "settingsIntelligenceUpgrade",
+      "settingsIntelligencePremiumNotice",
+    ].forEach((id) => {
+
+      const element = $(id);
+
+      if (element) {
+        element.hidden = true;
+      }
+    });
+
+    const section = $("settingsIntelligenceSection");
+
+    if (section) {
+      delete section.dataset.intelligencePlan;
+    }
+
+    setSettingsIntelligenceText(
+      "settingsIntelligenceTitle",
+      "Your Intelligence"
+    );
+
+    setSettingsIntelligenceText(
+      "settingsResponseLimit",
+      "--"
+    );
+
+    setSettingsIntelligenceText(
+      "settingsIntelligenceUpgradeTitle",
+      ""
+    );
+
+    setSettingsIntelligenceText(
+      "settingsIntelligenceUpgradeText",
+      ""
+    );
+  }
+
+
+  function createSettingsComparisonCard(plan, currentPlan) {
+
+    const display = getSettingsIntelligenceDisplay();
+
+    if (!display) {
+      return null;
+    }
+
+    const capabilities = display.getCapabilities(plan);
+
+    const wrapper = document.createElement("div");
+
+    wrapper.className =
+      "settings-intelligence-comparison-item";
+
+    wrapper.dataset.plan = plan;
+
+    const isCurrent = plan === currentPlan;
+
+    if (isCurrent) {
+      wrapper.classList.add("current-plan");
+      wrapper.setAttribute("aria-current", "true");
+    }
+
+    const status = document.createElement("span");
+
+    status.className = "settings-intelligence-plan-status";
+
+    status.textContent = isCurrent
+      ? "Your current plan"
+      : plan.charAt(0).toUpperCase() + plan.slice(1) + " plan";
+
+    wrapper.appendChild(status);
+
+    wrapper.appendChild(
+      display.createCapabilityCard(plan)
+    );
+
+    const response = document.createElement("div");
+
+    response.className = "settings-comparison-response";
+
+    const label = document.createElement("span");
+
+    label.textContent = "Maximum response tokens";
+
+    const value = document.createElement("strong");
+
+    value.textContent =
+      formatSettingsIntelligenceNumber(
+        capabilities.maxResponseTokens
+      );
+
+    response.append(label, value);
+
+    wrapper.appendChild(response);
+
+    return wrapper;
+  }
+
+
+  function renderSettingsIntelligenceComparison(currentPlan) {
+
+    const container = $("settingsIntelligenceComparison");
+
+    if (!container) return;
+
+    container.replaceChildren();
+
+    ["free", "standard", "premium"].forEach((plan) => {
+
+      const card = createSettingsComparisonCard(
+        plan,
+        currentPlan
+      );
+
+      if (card) {
+        container.appendChild(card);
+      }
+    });
+  }
+
+
+  function renderSettingsIntelligence() {
+
+    const profile = getSettingsIntelligenceProfile();
+
+    if (!profile) {
+      clearSettingsIntelligence();
+      return false;
+    }
+
+    const section = $("settingsIntelligenceSection");
+
+    if (!section) {
+      return false;
+    }
+
+    const display = getSettingsIntelligenceDisplay();
+
+    const { plan, tier, capabilities } = profile;
+
+    section.dataset.intelligencePlan = plan;
+
+    setSettingsIntelligenceText(
+      "settingsIntelligenceTitle",
+      tier.name + " Intelligence"
+    );
+
+    display.renderBadge(
+      $("settingsIntelligenceBadge"),
+      {
+        plan,
+        compact: false,
+        requireAuthentication: true,
+      }
+    );
+
+    display.renderCapabilityCard(
+      $("settingsIntelligenceCapabilities"),
+      plan
+    );
+
+    setSettingsIntelligenceText(
+      "settingsResponseLimit",
+      formatSettingsIntelligenceNumber(
+        capabilities.maxResponseTokens
+      )
+    );
+
+    renderSettingsIntelligenceComparison(plan);
+
+    const upgrade = $("settingsIntelligenceUpgrade");
+
+    const premiumNotice = $("settingsIntelligencePremiumNotice");
+
+    if (upgrade) {
+      upgrade.hidden = plan === "premium";
+    }
+
+    if (premiumNotice) {
+      premiumNotice.hidden = plan !== "premium";
+    }
+
+    if (plan === "free") {
+
+      setSettingsIntelligenceText(
+        "settingsIntelligenceUpgradeTitle",
+        "Discover Advanced Intelligence"
+      );
+
+      setSettingsIntelligenceText(
+        "settingsIntelligenceUpgradeText",
+        "Explore Standard and Premium for expanded expertise, " +
+        "conversation context and memory retrieval."
+      );
+
+    } else if (plan === "standard") {
+
+      setSettingsIntelligenceText(
+        "settingsIntelligenceUpgradeTitle",
+        "Discover Expert Intelligence"
+      );
+
+      setSettingsIntelligenceText(
+        "settingsIntelligenceUpgradeText",
+        "Explore Premium for our highest companion " +
+        "intelligence configuration."
+      );
+
+    } else {
+
+      setSettingsIntelligenceText(
+        "settingsIntelligenceUpgradeTitle",
+        ""
+      );
+
+      setSettingsIntelligenceText(
+        "settingsIntelligenceUpgradeText",
+        ""
+      );
+    }
+
+    section.hidden = false;
+
+    return true;
+  }
+
+
+  window.BuddiesSettingsIntelligence = Object.freeze({
+    getProfile: getSettingsIntelligenceProfile,
+    render: renderSettingsIntelligence,
+    clear: clearSettingsIntelligence,
+    refresh: renderSettingsIntelligence,
+  });
+
+
   function populateSubscriptionSettings() {
-    if (!currentSettingsUser) return;
+
+    if (!settingsIsAuthenticated()) {
+      clearSettingsIntelligence();
+      return;
+    }
+
+    renderSettingsIntelligence();
 
     const user = currentSettingsUser;
+    const engine = getSettingsFeatureAccess();
+
+    const state = engine.getState();
+    const effectivePlan = engine.getCurrentPlan();
 
     if ($("settingsPlan")) {
-      $("settingsPlan").textContent = user.planName || "Free";
+      $("settingsPlan").textContent =
+        state.planName || effectivePlan;
     }
 
     if ($("settingsSubscriptionStatus")) {
-      $("settingsSubscriptionStatus").textContent = formatStatus(
-        user.subscriptionStatus,
-      );
+      const expired =
+        user.plan !== "free" &&
+        effectivePlan === "free" &&
+        user.subscriptionExpiresAt &&
+        Date.parse(user.subscriptionExpiresAt) <= Date.now();
+
+      $("settingsSubscriptionStatus").textContent =
+        expired
+          ? "Expired"
+          : formatStatus(user.subscriptionStatus);
     }
 
     if ($("settingsSubscriptionExpiry")) {
@@ -453,10 +947,10 @@
     if ($("settingsCancellationNotice")) {
       const status = user.subscriptionStatus;
 
-      if (status === "cancelled") {
+      if (status === "cancelled" && effectivePlan !== "free") {
         $("settingsCancellationNotice").textContent =
           "Your subscription has been cancelled. Your access remains available until its expiry date.";
-      } else if (user.plan === "free") {
+      } else if (effectivePlan === "free") {
         $("settingsCancellationNotice").textContent =
           "You're currently using the Free plan. Explore other plans to unlock additional features.";
       } else {
@@ -477,6 +971,10 @@
   // ==========================================
 
   async function loadMemories() {
+    const version = ++memoryRequestVersion;
+
+    if (!settingsIsAuthenticated()) return;
+
     const list = $("settingsMemoryList");
 
     if (!list) return;
@@ -490,7 +988,17 @@
     list.appendChild(loading);
 
     try {
+      const requestedUser = currentSettingsUser?.id;
+
       const data = await apiRequest("memories/");
+
+      if (
+        !settingsIsAuthenticated() ||
+        currentSettingsUser.id !== requestedUser ||
+        version !== memoryRequestVersion
+      ) {
+        return;
+      }
 
       list.replaceChildren();
 
@@ -548,6 +1056,13 @@
         list.appendChild(card);
       });
     } catch (error) {
+      if (
+        !settingsIsAuthenticated() ||
+        version !== memoryRequestVersion
+      ) {
+        return;
+      }
+
       list.replaceChildren();
 
       const message = document.createElement("p");
@@ -574,7 +1089,7 @@
 
       await loadMemories();
     } catch (error) {
-      button.disabled = false;
+      button.disabled = !settingsIsAuthenticated();
 
       showMessage("memorySettingsMessage", error.message);
     }
@@ -585,7 +1100,7 @@
 
     await loadMemories();
 
-    this.disabled = false;
+    this.disabled = !settingsIsAuthenticated();
   });
 
   // ==========================================
@@ -617,7 +1132,7 @@
     } catch (error) {
       showMessage("memorySettingsMessage", error.message);
     } finally {
-      this.disabled = false;
+      this.disabled = !settingsIsAuthenticated();
       this.textContent = "Clear All Memories";
     }
   });
@@ -637,14 +1152,66 @@
 
       await apiRequest("logout/", "POST", {});
 
+      handleSettingsAuthenticationFailure();
+
       sessionStorage.clear();
 
       window.location.href = "../index.html";
     } catch (error) {
-      this.disabled = false;
+      this.disabled = !settingsIsAuthenticated();
       this.textContent = "Log Out";
 
       alert(error.message);
     }
   });
+
+  // =====================================================
+  // CENTRAL SUBSCRIPTION SYNCHRONIZATION
+  // =====================================================
+
+  window.addEventListener(
+    "buddies:dashboard-loaded",
+    () => {
+      synchronizeSettingsUser();
+    }
+  );
+
+  window.addEventListener(
+    "buddies:subscription-changed",
+    () => {
+      if (!getSettingsFeatureAccess()?.isInitialized()) {
+        clearSettingsSubscription();
+        return;
+      }
+
+      if (settingsIsAuthenticated()) {
+        populateSubscriptionSettings();
+        updateSettingsControls();
+      }
+    }
+  );
+
+  window.BuddiesDashboardSettings = Object.freeze({
+    refresh: loadSettings,
+    isAuthenticated: settingsIsAuthenticated,
+    synchronize: synchronizeSettingsUser,
+    clear: clearSettingsSubscription,
+  });
+
+  if (
+    typeof currentUser !== "undefined" &&
+    currentUser &&
+    getSettingsFeatureAccess()?.isInitialized()
+  ) {
+    synchronizeSettingsUser();
+  } else {
+    clearSettingsIntelligence();
+    updateSettingsControls();
+  }
+
+  console.info(
+    "Buddies Dashboard Settings 2.0 loaded."
+  );
+
 })();
+

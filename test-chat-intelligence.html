@@ -1,0 +1,753 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+    <title>Buddies Chat Intelligence Tests</title>
+
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        background: #111827;
+        color: white;
+        font-family: Arial, sans-serif;
+        padding: 25px;
+      }
+
+      h1 {
+        color: #b69cff;
+      }
+
+      #summary {
+        background: #202034;
+        padding: 20px;
+        border-radius: 12px;
+        font-size: 23px;
+        font-weight: bold;
+        margin: 20px 0;
+      }
+
+      .test-result {
+        padding: 12px;
+        margin: 7px 0;
+        border-radius: 7px;
+      }
+
+      .pass {
+        color: #86efac;
+        background: #143b2a;
+      }
+
+      .fail {
+        color: #fca5a5;
+        background: #481e28;
+      }
+
+      iframe {
+        display: none;
+      }
+    </style>
+  </head>
+
+  <body>
+    <h1>Buddies Chat Intelligence Tests</h1>
+
+    <p>
+      Testing the real Chat intelligence implementation using a simulated
+      backend.
+    </p>
+
+    <div id="summary">Preparing tests...</div>
+
+    <div id="results"></div>
+
+    <script>
+      "use strict";
+
+      let passed = 0;
+      let failed = 0;
+
+      let testWindow;
+      let testDocument;
+
+      const summary = document.getElementById("summary");
+
+      const results = document.getElementById("results");
+
+      // ============================================
+      // TEST UTILITIES
+      // ============================================
+
+      function assert(condition, message) {
+        if (!condition) {
+          throw new Error(message || "Assertion failed");
+        }
+      }
+
+      function wait(ms = 50) {
+        return new Promise((resolve) => setTimeout(resolve, ms));
+      }
+
+      async function test(name, callback) {
+        const row = document.createElement("div");
+
+        row.className = "test-result";
+
+        try {
+          await callback();
+
+          passed++;
+
+          row.classList.add("pass");
+
+          row.textContent = "PASS: " + name;
+        } catch (error) {
+          failed++;
+
+          row.classList.add("fail");
+
+          row.textContent = "FAIL: " + name + " — " + error.message;
+
+          console.error(name, error);
+        }
+
+        results.appendChild(row);
+
+        summary.textContent = `${passed} passed — ${failed} failed`;
+      }
+
+      function element(id) {
+        return testDocument.getElementById(id);
+      }
+
+      function getFeatureEngine() {
+        return testWindow.BuddiesFeatureAccess;
+      }
+
+      function getDisplayEngine() {
+        return testWindow.BuddiesIntelligenceDisplay;
+      }
+
+      function getChatEngine() {
+        return testWindow.BuddiesChatIntelligence;
+      }
+
+      function getProfile() {
+        return getChatEngine().getProfile();
+      }
+
+      function getCapabilities() {
+        return getProfile().capabilities;
+      }
+
+      function headerBadge() {
+        return element("chatHeaderIntelligenceBadge").querySelector(
+          ".buddies-intelligence-badge",
+        );
+      }
+
+      function sidebarBadge() {
+        return element("chatSidebarIntelligenceBadge").querySelector(
+          ".buddies-intelligence-badge",
+        );
+      }
+
+      // ============================================
+      // PREPARE TEST ENVIRONMENT
+      // ============================================
+
+      async function prepareEnvironment() {
+        const response = await fetch("./test-chat-integration.html", {
+          cache: "no-store",
+        });
+
+        assert(response.ok, "Existing Chat test file could not be loaded.");
+
+        const parser = new DOMParser();
+
+        const parsed = parser.parseFromString(
+          await response.text(),
+          "text/html",
+        );
+
+        // Remove the original test runner.
+        // Keep the original mock backend.
+
+        const runner = Array.from(parsed.querySelectorAll("script")).find(
+          (script) =>
+            !script.src &&
+            script.textContent.includes("async function runTests()"),
+        );
+
+        assert(runner, "Original Chat test runner not found.");
+
+        runner.remove();
+
+        // Obtain the actual intelligence HTML.
+
+        const chatResponse = await fetch("./CHAT/index.html", {
+          cache: "no-store",
+        });
+
+        assert(chatResponse.ok, "Actual Chat HTML could not be loaded.");
+
+        const chatHTML = parser.parseFromString(
+          await chatResponse.text(),
+          "text/html",
+        );
+
+        const fixture = parsed.getElementById("mock-chat");
+
+        assert(fixture, "Original mock Chat fixture not found.");
+
+        ["chatHeaderIntelligenceBadge", "chatIntelligencePanel"].forEach(
+          (id) => {
+            const original = chatHTML.getElementById(id);
+
+            assert(original, "Missing Chat HTML element: " + id);
+
+            fixture.appendChild(parsed.importNode(original, true));
+          },
+        );
+
+        // Load the centralized Intelligence Engine
+        // before the actual Chat script.
+
+        const chatScript = Array.from(parsed.querySelectorAll("script")).find(
+          (script) => script.getAttribute("src") === "./CHAT/index.js",
+        );
+
+        assert(chatScript, "Actual Chat JavaScript not found.");
+
+        const intelligenceScript = parsed.createElement("script");
+
+        intelligenceScript.src = "./intelligenceDisplay.js";
+
+        chatScript.parentNode.insertBefore(intelligenceScript, chatScript);
+
+        // Load actual stylesheets.
+
+        ["./CHAT/index.css", "./intelligenceDisplay.css"].forEach((path) => {
+          const stylesheet = parsed.createElement("link");
+
+          stylesheet.rel = "stylesheet";
+
+          stylesheet.href = path;
+
+          parsed.head.appendChild(stylesheet);
+        });
+
+        // Keep test storage separate from real Chat.
+
+        const storageScript = parsed.createElement("script");
+
+        storageScript.textContent = `
+                (() => {
+                    function createStorage() {
+                        const values = new Map();
+
+                        return {
+                            getItem(key) {
+                                key = String(key);
+                                return values.has(key)
+                                    ? values.get(key)
+                                    : null;
+                            },
+
+                            setItem(key, value) {
+                                values.set(
+                                    String(key),
+                                    String(value)
+                                );
+                            },
+
+                            removeItem(key) {
+                                values.delete(String(key));
+                            },
+
+                            clear() {
+                                values.clear();
+                            }
+                        };
+                    }
+
+                    Object.defineProperty(
+                        window,
+                        "localStorage",
+                        { value: createStorage() }
+                    );
+
+                    Object.defineProperty(
+                        window,
+                        "sessionStorage",
+                        { value: createStorage() }
+                    );
+                })();
+            `;
+
+        parsed.head.prepend(storageScript);
+
+        // Start isolated test environment.
+
+        const frame = document.createElement("iframe");
+
+        const loaded = new Promise((resolve, reject) => {
+          frame.addEventListener("load", resolve, { once: true });
+
+          frame.addEventListener("error", reject, { once: true });
+        });
+
+        frame.srcdoc = "<!DOCTYPE html>" + parsed.documentElement.outerHTML;
+
+        document.body.appendChild(frame);
+
+        await loaded;
+
+        testWindow = frame.contentWindow;
+
+        testDocument = frame.contentDocument;
+
+        // Wait for actual Chat initialization.
+
+        let ready = false;
+
+        for (let i = 0; i < 100; i++) {
+          if (
+            getFeatureEngine()?.isInitialized() &&
+            getChatEngine() &&
+            !element("sendBtn").disabled &&
+            testWindow.eval("activeConversationId === 100")
+          ) {
+            ready = true;
+            break;
+          }
+
+          await wait(25);
+        }
+
+        assert(ready, "Mock Chat initialization failed.");
+      }
+
+      // ============================================
+      // SUBSCRIPTION SIMULATION
+      // ============================================
+
+      async function simulatePlan(plan, status = null, expiresIn = 86400000) {
+        const expiry = new Date(Date.now() + expiresIn).toISOString();
+
+        testWindow.eval(`
+                mockUnauthorized = false;
+
+                mockProfile = mockUser(
+                    ${JSON.stringify(plan)}
+                );
+
+                mockProfile.user.subscriptionExpiresAt =
+                    ${JSON.stringify(expiry)};
+            `);
+
+        if (status !== null) {
+          testWindow.eval(`
+                    mockProfile.user.subscriptionStatus =
+                        ${JSON.stringify(status)};
+                `);
+        }
+
+        await testWindow.loadUser();
+      }
+
+      function verifyBadgePlan(plan) {
+        assert(headerBadge(), "Header badge missing.");
+
+        assert(sidebarBadge(), "Sidebar badge missing.");
+
+        assert(
+          headerBadge().dataset.intelligencePlan === plan,
+          "Incorrect header badge plan.",
+        );
+
+        assert(
+          sidebarBadge().dataset.intelligencePlan === plan,
+          "Incorrect sidebar badge plan.",
+        );
+      }
+
+      // ============================================
+      // MAIN TEST SUITE
+      // ============================================
+
+      async function runTests() {
+        await prepareEnvironment();
+
+        // ========================================
+        // INITIALIZATION
+        // ========================================
+
+        await test("Feature Access Engine loaded", () => {
+          assert(getFeatureEngine());
+        });
+
+        await test("Centralized Intelligence Engine loaded", () => {
+          assert(getDisplayEngine());
+        });
+
+        await test("Chat Intelligence Engine loaded", () => {
+          assert(getChatEngine());
+        });
+
+        await test("Authenticated subscription initialized", () => {
+          assert(getFeatureEngine().isInitialized());
+        });
+
+        await test("Chat intelligence panel exists", () => {
+          assert(element("chatIntelligencePanel"));
+        });
+
+        // ========================================
+        // FREE — ESSENTIAL
+        // ========================================
+
+        await test("Free subscription recognized", async () => {
+          await simulatePlan("free");
+
+          assert(getProfile().plan === "free");
+        });
+
+        await test("Free intelligence is Essential", () => {
+          assert(getProfile().tier.name === "Essential");
+        });
+
+        await test("Free badges display correctly", () => {
+          verifyBadgePlan("free");
+
+          assert(
+            headerBadge().classList.contains("buddies-intelligence-essential"),
+          );
+        });
+
+        await test("Free expertise is Foundational", () => {
+          assert(getCapabilities().expertise.toLowerCase() === "foundational");
+        });
+
+        await test("Free memory limit is 5", () => {
+          assert(getCapabilities().memoryLimit === 5);
+        });
+
+        await test("Free history limit is 10", () => {
+          assert(getCapabilities().historyLimit === 10);
+        });
+
+        await test("Free response limit is 500", () => {
+          assert(getCapabilities().maxResponseTokens === 500);
+        });
+
+        await test("Free intelligence panel is visible", () => {
+          assert(!element("chatIntelligencePanel").hidden);
+        });
+
+        await test("Free upgrade link is visible", () => {
+          assert(!element("chatIntelligenceUpgrade").hidden);
+        });
+
+        // ========================================
+        // STANDARD — ADVANCED
+        // ========================================
+
+        await test("Standard subscription recognized", async () => {
+          await simulatePlan("standard");
+
+          assert(getProfile().plan === "standard");
+        });
+
+        await test("Standard intelligence is Advanced", () => {
+          assert(getProfile().tier.name === "Advanced");
+        });
+
+        await test("Standard badges display correctly", () => {
+          verifyBadgePlan("standard");
+
+          assert(
+            headerBadge().classList.contains("buddies-intelligence-advanced"),
+          );
+        });
+
+        await test("Standard expertise is Specialized", () => {
+          assert(getCapabilities().expertise.toLowerCase() === "specialized");
+        });
+
+        await test("Standard memory limit is 10", () => {
+          assert(getCapabilities().memoryLimit === 10);
+        });
+
+        await test("Standard history limit is 25", () => {
+          assert(getCapabilities().historyLimit === 25);
+        });
+
+        await test("Standard response limit is 800", () => {
+          assert(getCapabilities().maxResponseTokens === 800);
+        });
+
+        await test("Standard upgrade link is visible", () => {
+          assert(!element("chatIntelligenceUpgrade").hidden);
+        });
+
+        // ========================================
+        // PREMIUM — EXPERT
+        // ========================================
+
+        await test("Premium subscription recognized", async () => {
+          await simulatePlan("premium");
+
+          assert(getProfile().plan === "premium");
+        });
+
+        await test("Premium intelligence is Expert", () => {
+          assert(getProfile().tier.name === "Expert");
+        });
+
+        await test("Premium badges display correctly", () => {
+          verifyBadgePlan("premium");
+
+          assert(
+            headerBadge().classList.contains("buddies-intelligence-expert"),
+          );
+        });
+
+        await test("Premium expertise is Advanced", () => {
+          assert(getCapabilities().expertise.toLowerCase() === "advanced");
+        });
+
+        await test("Premium memory limit is 20", () => {
+          assert(getCapabilities().memoryLimit === 20);
+        });
+
+        await test("Premium history limit is 50", () => {
+          assert(getCapabilities().historyLimit === 50);
+        });
+
+        await test("Premium response limit is 1200", () => {
+          assert(getCapabilities().maxResponseTokens === 1200);
+        });
+
+        await test("Premium upgrade link is hidden", () => {
+          assert(element("chatIntelligenceUpgrade").hidden);
+        });
+
+        // ========================================
+        // DISPLAY AND RENDERING
+        // ========================================
+
+        await test("Capability card rendered", () => {
+          assert(
+            element("chatIntelligenceCapabilities").querySelector(
+              ".buddies-intelligence-card",
+            ),
+          );
+        });
+
+        await test("Capability card displays memory limit", () => {
+          assert(
+            element("chatIntelligenceCapabilities").textContent.includes(
+              "Up to 20",
+            ),
+          );
+        });
+
+        await test("Header badge is compact", () => {
+          assert(
+            headerBadge().classList.contains("buddies-intelligence-compact"),
+          );
+        });
+
+        await test("Header badge has accessible label", () => {
+          assert(
+            headerBadge().getAttribute("aria-label") === "Expert Intelligence",
+          );
+        });
+
+        await test("Repeated rendering prevents duplicate badges", () => {
+          getChatEngine().render();
+
+          getChatEngine().render();
+
+          assert(
+            element("chatHeaderIntelligenceBadge").querySelectorAll(
+              ".buddies-intelligence-badge",
+            ).length === 1,
+          );
+
+          assert(
+            element("chatSidebarIntelligenceBadge").querySelectorAll(
+              ".buddies-intelligence-badge",
+            ).length === 1,
+          );
+        });
+
+        // ========================================
+        // SUBSCRIPTION CHANGES
+        // ========================================
+
+        await test("Premium downgrade restores Essential", async () => {
+          await simulatePlan("free");
+
+          verifyBadgePlan("free");
+        });
+
+        await test("Downgrade restricts locked companions", () => {
+          assert(!getFeatureEngine().canAccessCompanion("Guardian"));
+        });
+
+        await test("Locked active companion hides intelligence", () => {
+          testWindow.eval(`
+                    currentUser.activeCompanion = "Guardian";
+                `);
+
+          try {
+            getChatEngine().render();
+
+            assert(getProfile() === null);
+
+            assert(element("chatHeaderIntelligenceBadge").hidden);
+
+            assert(element("chatIntelligencePanel").hidden);
+          } finally {
+            testWindow.eval(`
+                        currentUser.activeCompanion = "AI Assistant";
+                    `);
+
+            getChatEngine().refresh();
+          }
+        });
+
+        await test("Expired Premium displays Essential", async () => {
+          await simulatePlan("premium", "active", -86400000);
+
+          verifyBadgePlan("free");
+        });
+
+        await test("Cancelled unexpired Standard retains Advanced", async () => {
+          await simulatePlan("standard", "cancelled");
+
+          verifyBadgePlan("standard");
+        });
+
+        await test("Automatic expiry timer updates intelligence", async () => {
+          await simulatePlan("premium", "active", 500);
+
+          verifyBadgePlan("premium");
+
+          let expired = false;
+
+          for (let i = 0; i < 60; i++) {
+            if (headerBadge()?.dataset.intelligencePlan === "free") {
+              expired = true;
+              break;
+            }
+
+            await wait(100);
+          }
+
+          assert(expired, "Expiry timer did not refresh the badge.");
+
+          assert(getFeatureEngine().getCurrentPlan() === "free");
+        });
+
+        // ========================================
+        // CHAT FUNCTIONALITY REGRESSION
+        // ========================================
+
+        await test("Sending messages preserves intelligence badge", async () => {
+          await simulatePlan("standard");
+
+          element("messageInput").value = "Hello Intelligence Buddy!";
+
+          await testWindow.sendMessage({
+            preventDefault() {},
+          });
+
+          verifyBadgePlan("standard");
+
+          assert(element("messages").textContent.includes("Mock AI response"));
+        });
+
+        await test("Message usage remains synchronized", () => {
+          assert(getFeatureEngine().getMessageAllowance().remaining === 89);
+        });
+
+        // ========================================
+        // AUTHENTICATION CLEANUP
+        // ========================================
+
+        await test("Authentication failure clears intelligence profile", async () => {
+          testWindow.eval(`
+                    mockUnauthorized = true;
+                `);
+
+          try {
+            await testWindow.loadUser();
+          } catch (error) {
+            assert(error.status === 401, "Expected authentication error.");
+          }
+
+          assert(getProfile() === null);
+        });
+
+        await test("Authentication failure hides header badge", () => {
+          assert(element("chatHeaderIntelligenceBadge").hidden);
+        });
+
+        await test("Authentication failure removes header badge", () => {
+          assert(headerBadge() === null);
+        });
+
+        await test("Authentication failure removes sidebar badge", () => {
+          assert(sidebarBadge() === null);
+        });
+
+        await test("Authentication failure hides capability panel", () => {
+          assert(element("chatIntelligencePanel").hidden);
+        });
+
+        await test("Authentication failure clears capability card", () => {
+          assert(element("chatIntelligenceCapabilities").children.length === 0);
+        });
+
+        await test("Authentication failure hides upgrade link", () => {
+          assert(element("chatIntelligenceUpgrade").hidden);
+        });
+
+        await test("Authentication failure disables Chat sending", () => {
+          assert(element("sendBtn").disabled);
+        });
+
+        // ========================================
+        // FINAL RESULTS
+        // ========================================
+
+        const total = passed + failed;
+
+        summary.textContent = `${passed}/${total} tests passed — ${failed} failed`;
+
+        summary.style.color = failed === 0 ? "#86efac" : "#fca5a5";
+
+        console.log("BUDDIES CHAT INTELLIGENCE RESULTS", {
+          passed,
+          failed,
+          total,
+        });
+      }
+
+      runTests().catch((error) => {
+        summary.textContent = "Test environment error: " + error.message;
+
+        summary.style.color = "#fca5a5";
+
+        console.error(error);
+      });
+    </script>
+  </body>
+</html>

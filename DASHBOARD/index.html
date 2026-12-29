@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Buddies | Dashboard</title>
     <link rel="stylesheet" href="index.css" />
+    <link rel="stylesheet" href="../intelligenceDisplay.css" />
   </head>
 
   <body>
@@ -82,6 +83,15 @@
                 Your companion is ready to connect with you.
               </p>
 
+              <!-- BUDDIES DASHBOARD INTELLIGENCE 1.0 -->
+
+              <div
+                id="activeIntelligenceBadge"
+                class="dashboard-intelligence-slot"
+                aria-live="polite"
+                hidden
+              ></div>
+
               <div class="active-companion-actions">
                 <a href="../CHAT/index.html">
                   <button id="startChatBtn">Start Chatting →</button>
@@ -91,6 +101,68 @@
                   Customize
                 </button>
               </div>
+            </div>
+          </section>
+
+          <section
+            id="dashboardIntelligenceOverview"
+            class="dashboard-intelligence-overview"
+            aria-labelledby="dashboardIntelligenceTitle"
+            hidden
+          >
+            <div class="intelligence-overview-heading">
+              <div>
+                <p class="section-label">
+                  YOUR COMPANION INTELLIGENCE
+                </p>
+
+                <h2 id="dashboardIntelligenceTitle">
+                  Your Intelligence Level
+                </h2>
+
+                <p id="dashboardIntelligenceDescription"></p>
+              </div>
+
+              <div id="dashboardIntelligenceBadge"></div>
+            </div>
+
+            <div class="intelligence-capability-grid">
+
+              <div class="intelligence-capability-item">
+                <small>Expertise level</small>
+                <strong id="dashboardExpertiseLevel">--</strong>
+              </div>
+
+              <div class="intelligence-capability-item">
+                <small>Relevant memory limit</small>
+                <strong id="dashboardMemoryLimit">--</strong>
+              </div>
+
+              <div class="intelligence-capability-item">
+                <small>Conversation context</small>
+                <strong id="dashboardHistoryLimit">--</strong>
+              </div>
+
+              <div class="intelligence-capability-item">
+                <small>Maximum response tokens</small>
+                <strong id="dashboardResponseLimit">--</strong>
+              </div>
+
+            </div>
+
+            <div
+              id="dashboardIntelligenceUpgrade"
+              class="intelligence-upgrade-notice"
+              hidden
+            >
+              <p id="dashboardIntelligenceUpgradeText"></p>
+
+              <a
+                href="../UPGRADE/index.html"
+                class="primary-btn"
+              >
+                Explore Intelligence Plans
+              </a>
             </div>
           </section>
 
@@ -323,6 +395,103 @@
             </a>
           </section>
 
+
+          <!-- BUDDIES SETTINGS INTELLIGENCE 1.0 -->
+
+          <section
+            id="settingsIntelligenceSection"
+            class="settings-card settings-intelligence-section"
+            aria-labelledby="settingsIntelligenceTitle"
+            hidden
+          >
+
+            <div class="settings-card-heading">
+              <div>
+                <p class="section-label">COMPANION INTELLIGENCE</p>
+
+                <h2 id="settingsIntelligenceTitle">
+                  Your Intelligence
+                </h2>
+
+                <p>
+                  Understand the AI capabilities included
+                  in your subscription.
+                </p>
+              </div>
+
+              <div id="settingsIntelligenceBadge"></div>
+            </div>
+
+            <div id="settingsIntelligenceCapabilities"></div>
+
+            <div class="settings-response-capability">
+              <div>
+                <small>Maximum response tokens</small>
+                <strong id="settingsResponseLimit">--</strong>
+              </div>
+
+              <p>
+                The maximum configured length of an AI response.
+                Actual response lengths may vary.
+              </p>
+            </div>
+
+            <div class="settings-intelligence-explanation">
+              <p>
+                Conversation context refers to the recent messages
+                available to your companion when generating a response.
+              </p>
+
+              <p>
+                Relevant memory capacity refers to the number of saved
+                memories that may be retrieved for a response,
+                not your total saved memory storage.
+              </p>
+            </div>
+
+            <div class="settings-intelligence-comparison-heading">
+              <h3>Compare Intelligence Levels</h3>
+
+              <p>
+                Explore the capabilities available across Buddies plans.
+              </p>
+            </div>
+
+            <div
+              id="settingsIntelligenceComparison"
+              class="settings-intelligence-comparison"
+            ></div>
+
+            <div
+              id="settingsIntelligenceUpgrade"
+              class="settings-intelligence-upgrade"
+              hidden
+            >
+              <div>
+                <h3 id="settingsIntelligenceUpgradeTitle"></h3>
+
+                <p id="settingsIntelligenceUpgradeText"></p>
+              </div>
+
+              <a
+                href="../UPGRADE/index.html"
+                class="primary-btn"
+              >
+                Explore Plans
+              </a>
+            </div>
+
+            <p
+              id="settingsIntelligencePremiumNotice"
+              class="settings-intelligence-premium-notice"
+              hidden
+            >
+              You have access to our highest companion
+              intelligence configuration.
+            </p>
+
+          </section>
+
           <!-- PRIVACY AND MEMORY -->
           <section class="settings-card">
             <div class="settings-card-heading">
@@ -479,6 +648,8 @@
       </div>
     </div>
 
+    <script src="../featureAccess.js"></script>
+    <script src="../intelligenceDisplay.js"></script>
     <script src="index.js"></script>
     <script src="conversation.js"></script>
     <script src="settings.js"></script>

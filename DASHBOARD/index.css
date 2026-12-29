@@ -1572,3 +1572,409 @@ textarea:focus-visible {
     transition-duration: 0.01ms !important;
   }
 }
+
+
+/* =====================================================
+   BUDDIES DASHBOARD INTELLIGENCE 1.0
+===================================================== */
+
+.dashboard-intelligence-slot {
+  margin: 0 0 20px;
+}
+
+.dashboard-intelligence-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  max-width: 100%;
+  padding: 8px 13px;
+  border: 1px solid transparent;
+  border-radius: 30px;
+  font-size: 12px;
+  font-weight: 750;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.intelligence-symbol {
+  font-size: 14px;
+  letter-spacing: 1px;
+}
+
+.intelligence-free {
+  color: #475569;
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+}
+
+.intelligence-standard {
+  color: #6840c1;
+  background: #f0eaff;
+  border-color: #d8c8ff;
+}
+
+.intelligence-premium {
+  color: #805500;
+  background: #fff4d4;
+  border-color: #ead08b;
+}
+
+.intelligence-locked {
+  color: #626274;
+  background: #f3f3f7;
+  border-color: #dedee7;
+}
+
+.intelligence-compact {
+  padding: 5px 10px;
+  font-size: 10px;
+}
+
+.intelligence-compact .intelligence-symbol {
+  font-size: 11px;
+}
+
+.card-intelligence-slot {
+  margin-bottom: 12px;
+}
+
+.dashboard-intelligence-overview {
+  padding: 28px;
+  margin-bottom: 35px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 19px;
+  box-shadow: var(--shadow);
+}
+
+.intelligence-overview-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 24px;
+}
+
+.intelligence-overview-heading h2 {
+  color: var(--text);
+  font-size: 23px;
+  font-weight: 800;
+  letter-spacing: -0.5px;
+  margin-bottom: 8px;
+}
+
+#dashboardIntelligenceDescription {
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.7;
+  max-width: 620px;
+}
+
+.intelligence-capability-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 13px;
+}
+
+.intelligence-capability-item {
+  min-width: 0;
+  padding: 17px;
+  background: var(--primary-soft);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.intelligence-capability-item small {
+  display: block;
+  color: var(--text-secondary);
+  font-size: 11px;
+  margin-bottom: 9px;
+}
+
+.intelligence-capability-item strong {
+  display: block;
+  color: var(--text);
+  font-size: 17px;
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+
+.dashboard-intelligence-overview[data-intelligence-plan="premium"]
+.intelligence-capability-item {
+  background: #fffbef;
+  border-color: #f0e5c7;
+}
+
+.intelligence-upgrade-notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 15px;
+  padding: 18px;
+  margin-top: 20px;
+  background: var(--primary-soft);
+  border-radius: 12px;
+}
+
+.intelligence-upgrade-notice p {
+  flex: 1 1 220px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.intelligence-upgrade-notice a {
+  white-space: normal;
+  text-align: center;
+}
+
+@media (max-width: 1100px) {
+  .intelligence-capability-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 650px) {
+  .dashboard-intelligence-overview {
+    padding: 20px;
+  }
+
+  .intelligence-overview-heading {
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .intelligence-overview-heading h2 {
+    font-size: 20px;
+  }
+
+  .intelligence-capability-item {
+    padding: 13px;
+  }
+
+  .intelligence-capability-item strong {
+    font-size: 15px;
+  }
+
+  .intelligence-upgrade-notice a {
+    width: 100%;
+  }
+}
+
+@media (max-width: 380px) {
+  .intelligence-capability-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+
+/* =====================================================
+   BUDDIES SETTINGS INTELLIGENCE 1.0
+===================================================== */
+
+.settings-intelligence-section {
+  min-width: 0;
+}
+
+.settings-intelligence-section .settings-card-heading {
+  flex-wrap: wrap;
+}
+
+.settings-intelligence-section .section-label {
+  color: var(--primary);
+  font-size: 10px;
+  letter-spacing: 1.5px;
+  margin-bottom: 8px;
+}
+
+#settingsIntelligenceCapabilities {
+  margin-bottom: 15px;
+}
+
+.settings-response-capability {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 18px;
+  padding: 17px;
+  background: var(--primary-soft);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.settings-response-capability > div {
+  flex: 1 1 160px;
+}
+
+.settings-response-capability small {
+  display: block;
+  color: var(--text-secondary);
+  font-size: 12px;
+  margin-bottom: 7px;
+}
+
+.settings-response-capability strong {
+  display: block;
+  color: var(--text);
+  font-size: 22px;
+  font-weight: 800;
+}
+
+.settings-response-capability p {
+  flex: 2 1 220px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.settings-intelligence-explanation {
+  padding: 15px 0;
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.8;
+}
+
+.settings-intelligence-explanation p + p {
+  margin-top: 8px;
+}
+
+.settings-intelligence-comparison-heading {
+  margin: 20px 0 17px;
+}
+
+.settings-intelligence-comparison-heading h3 {
+  color: var(--text);
+  font-size: 17px;
+  font-weight: 800;
+  margin-bottom: 5px;
+}
+
+.settings-intelligence-comparison-heading p {
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.settings-intelligence-comparison {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.settings-intelligence-comparison-item {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 15px;
+}
+
+.settings-intelligence-comparison-item.current-plan {
+  border: 2px solid var(--primary);
+  box-shadow: 0 4px 15px rgba(128, 101, 232, 0.12);
+}
+
+.settings-intelligence-plan-status {
+  display: block;
+  padding: 7px 10px;
+  margin-bottom: 12px;
+  background: var(--background);
+  color: var(--text-secondary);
+  border-radius: 8px;
+  text-align: center;
+  font-size: 11px;
+  font-weight: 750;
+}
+
+.current-plan .settings-intelligence-plan-status {
+  background: var(--primary-light);
+  color: var(--primary-dark);
+}
+
+.settings-intelligence-comparison-item
+.buddies-intelligence-card {
+  flex: 1;
+  min-width: 0;
+}
+
+.settings-comparison-response {
+  padding: 12px 3px 3px;
+  margin-top: auto;
+}
+
+.settings-comparison-response span {
+  display: block;
+  color: var(--text-secondary);
+  font-size: 11px;
+  margin-bottom: 5px;
+}
+
+.settings-comparison-response strong {
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.settings-intelligence-upgrade {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 18px;
+  margin-top: 24px;
+  padding: 20px;
+  border-radius: 13px;
+  background: var(--primary-soft);
+  border: 1px solid var(--primary-light);
+}
+
+.settings-intelligence-upgrade > div {
+  flex: 1 1 240px;
+}
+
+.settings-intelligence-upgrade h3 {
+  font-size: 15px;
+  margin-bottom: 7px;
+}
+
+.settings-intelligence-upgrade p {
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.settings-intelligence-premium-notice {
+  padding: 17px;
+  margin-top: 20px;
+  border: 1px solid #ead08b;
+  border-radius: 12px;
+  background: #fff8e5;
+  color: #805500;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+@media (max-width: 1100px) {
+  .settings-intelligence-comparison {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 650px) {
+  .settings-intelligence-upgrade a {
+    width: 100%;
+  }
+
+  .settings-response-capability {
+    gap: 10px;
+  }
+
+  .settings-intelligence-comparison-item {
+    padding: 10px;
+  }
+}
+

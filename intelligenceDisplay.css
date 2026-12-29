@@ -1,0 +1,737 @@
+/* =====================================================
+   BUDDIES AURA DESIGN SYSTEM
+   INTELLIGENCE DISPLAY VERSION 2.0
+===================================================== */
+
+/* =====================================================
+   SHARED DESIGN TOKENS
+===================================================== */
+
+.buddies-intelligence-badge,
+.buddies-intelligence-card {
+  --aura-accent: #b7c4d8;
+  --aura-glow: rgba(183, 196, 216, 0.16);
+
+  --aura-text: #edf2fc;
+  --aura-muted: #aeb9cc;
+
+  --aura-border: rgba(183, 196, 216, 0.3);
+
+  --aura-background: #202735;
+  --aura-surface: #151b26;
+
+  --aura-highlight: rgba(255, 255, 255, 0.055);
+  --aura-divider: rgba(255, 255, 255, 0.08);
+
+  font-family: inherit;
+  box-sizing: border-box;
+}
+
+/* =====================================================
+   ESSENTIAL — SILVER AURA
+===================================================== */
+
+.buddies-intelligence-essential,
+.buddies-intelligence-card-essential {
+  --aura-accent: #c6d3e6;
+  --aura-glow: rgba(174, 192, 219, 0.18);
+
+  --aura-text: #eaf0fa;
+  --aura-muted: #b5c0d1;
+
+  --aura-border: rgba(174, 192, 219, 0.38);
+
+  --aura-background: #303a4b;
+  --aura-surface: #19212d;
+}
+
+/* =====================================================
+   ADVANCED — VIOLET AURA
+===================================================== */
+
+.buddies-intelligence-advanced,
+.buddies-intelligence-card-advanced {
+  --aura-accent: #c5a3ff;
+  --aura-glow: rgba(154, 91, 255, 0.23);
+
+  --aura-text: #f4ebff;
+  --aura-muted: #c6b5e2;
+
+  --aura-border: rgba(177, 128, 255, 0.48);
+
+  --aura-background: #493078;
+  --aura-surface: #211831;
+}
+
+/* =====================================================
+   EXPERT — GOLDEN AURA
+===================================================== */
+
+.buddies-intelligence-expert,
+.buddies-intelligence-card-expert {
+  --aura-accent: #ffe09a;
+  --aura-glow: rgba(244, 190, 80, 0.22);
+
+  --aura-text: #fff3d4;
+  --aura-muted: #d9c8a5;
+
+  --aura-border: rgba(224, 183, 91, 0.48);
+
+  --aura-background: #51401e;
+  --aura-surface: #272116;
+}
+
+/* =====================================================
+   LOCKED COMPANION
+===================================================== */
+
+.buddies-intelligence-locked {
+  --aura-accent: #a6a9b8;
+  --aura-glow: transparent;
+
+  --aura-text: #d4d6e0;
+  --aura-muted: #a6a9b8;
+
+  --aura-border: rgba(170, 173, 190, 0.3);
+
+  --aura-background: #30323e;
+  --aura-surface: #242631;
+}
+
+/* =====================================================
+   INTELLIGENCE BADGES
+===================================================== */
+
+.buddies-intelligence-badge {
+  position: relative;
+
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  gap: 8px;
+
+  width: fit-content;
+  max-width: 100%;
+  min-width: 0;
+
+  padding: 8px 14px;
+
+  overflow: hidden;
+
+  color: var(--aura-text);
+
+  background: linear-gradient(
+    135deg,
+    var(--aura-background),
+    var(--aura-surface)
+  );
+
+  border: 1px solid var(--aura-border);
+  border-radius: 100px;
+
+  box-shadow:
+    0 3px 12px var(--aura-glow),
+    inset 0 1px 0 var(--aura-highlight);
+
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.5;
+  letter-spacing: 0.15px;
+
+  vertical-align: middle;
+
+  transition:
+    transform 0.22s ease,
+    box-shadow 0.22s ease,
+    border-color 0.22s ease;
+}
+
+.buddies-intelligence-badge::before {
+  content: "";
+
+  position: absolute;
+
+  top: 0;
+  left: 15%;
+
+  width: 70%;
+  height: 1px;
+
+  background: linear-gradient(
+    90deg,
+    transparent,
+    var(--aura-accent),
+    transparent
+  );
+
+  opacity: 0.65;
+
+  pointer-events: none;
+}
+
+.buddies-intelligence-icon {
+  position: relative;
+
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  flex-shrink: 0;
+
+  color: var(--aura-accent);
+
+  font-size: 13px;
+  letter-spacing: -0.5px;
+
+  text-shadow: 0 0 10px var(--aura-glow);
+}
+
+.buddies-intelligence-label {
+  position: relative;
+
+  min-width: 0;
+
+  overflow-wrap: anywhere;
+}
+
+/* =====================================================
+   COMPACT BADGES
+===================================================== */
+
+.buddies-intelligence-compact {
+  gap: 5px;
+
+  padding: 5px 10px;
+
+  font-size: 10px;
+  letter-spacing: 0;
+}
+
+.buddies-intelligence-compact .buddies-intelligence-icon {
+  font-size: 11px;
+}
+
+/* =====================================================
+   EXPERT SIGNATURE SHIMMER
+===================================================== */
+
+.buddies-intelligence-expert::after {
+  content: "";
+
+  position: absolute;
+  inset: 0;
+
+  background: linear-gradient(
+    110deg,
+    transparent 25%,
+    rgba(255, 231, 167, 0.1) 48%,
+    transparent 70%
+  );
+
+  transform: translateX(-110%);
+
+  pointer-events: none;
+}
+
+/* =====================================================
+   LOCKED BADGE DETAILS
+===================================================== */
+
+.buddies-intelligence-locked {
+  box-shadow: none;
+}
+
+.buddies-intelligence-locked::before {
+  display: none;
+}
+
+.buddies-intelligence-locked .buddies-intelligence-icon {
+  font-size: 11px;
+  opacity: 0.8;
+}
+
+/* =====================================================
+   INTELLIGENCE CAPABILITY CARDS
+===================================================== */
+
+.buddies-intelligence-card {
+  position: relative;
+
+  isolation: isolate;
+
+  width: 100%;
+  min-width: 0;
+
+  padding: 24px;
+
+  overflow: hidden;
+
+  color: var(--aura-text);
+
+  background: linear-gradient(
+    145deg,
+    var(--aura-background),
+    var(--aura-surface) 65%
+  );
+
+  border: 1px solid var(--aura-border);
+  border-radius: 20px;
+
+  box-shadow:
+    0 8px 28px var(--aura-glow),
+    inset 0 1px 0 var(--aura-highlight);
+
+  transition:
+    transform 0.25s ease,
+    box-shadow 0.25s ease,
+    border-color 0.25s ease;
+}
+
+/* =====================================================
+   SIGNATURE AURA ACCENT
+===================================================== */
+
+.buddies-intelligence-card-accent {
+  position: absolute;
+
+  top: -75px;
+  right: -65px;
+
+  width: 220px;
+  height: 220px;
+
+  border-radius: 50%;
+
+  background: radial-gradient(circle, var(--aura-glow), transparent 70%);
+
+  z-index: -1;
+
+  pointer-events: none;
+}
+
+.buddies-intelligence-card::before {
+  content: "";
+
+  position: absolute;
+
+  top: 0;
+  left: 12%;
+
+  width: 76%;
+  height: 1px;
+
+  background: linear-gradient(
+    90deg,
+    transparent,
+    var(--aura-accent),
+    transparent
+  );
+
+  opacity: 0.65;
+
+  pointer-events: none;
+}
+
+/* =====================================================
+   CARD TYPOGRAPHY
+===================================================== */
+
+.buddies-intelligence-tagline {
+  margin: 20px 0 8px;
+
+  color: var(--aura-text);
+
+  font-size: clamp(16px, 2vw, 21px);
+  font-weight: 750;
+
+  line-height: 1.4;
+  letter-spacing: -0.5px;
+
+  overflow-wrap: anywhere;
+}
+
+.buddies-intelligence-description {
+  margin: 10px 0 22px;
+
+  color: var(--aura-muted);
+
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.8;
+
+  overflow-wrap: anywhere;
+}
+
+/* =====================================================
+   CAPABILITY ROWS
+===================================================== */
+
+.buddies-intelligence-capabilities {
+  display: flex;
+  flex-direction: column;
+
+  gap: 9px;
+
+  min-width: 0;
+}
+
+.buddies-intelligence-capability {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+
+  gap: 8px 12px;
+
+  min-width: 0;
+
+  padding: 13px 14px;
+
+  background: var(--aura-highlight);
+
+  border: 1px solid var(--aura-divider);
+  border-radius: 11px;
+
+  font-size: 12px;
+
+  transition:
+    background 0.2s ease,
+    border-color 0.2s ease;
+}
+
+.buddies-intelligence-capability span {
+  flex: 1 1 100px;
+
+  min-width: 0;
+
+  color: var(--aura-muted);
+
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.buddies-intelligence-capability strong {
+  color: var(--aura-text);
+
+  font-size: 12px;
+  font-weight: 750;
+
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+/* =====================================================
+   LIGHT THEME — ESSENTIAL
+===================================================== */
+
+.buddies-intelligence-essential[data-intelligence-theme="light"],
+.buddies-intelligence-card-essential[data-intelligence-theme="light"] {
+  --aura-accent: #526d90;
+  --aura-glow: rgba(100, 120, 150, 0.1);
+
+  --aura-text: #34445d;
+  --aura-muted: #596b83;
+
+  --aura-border: #d3deeb;
+
+  --aura-background: #f0f4fa;
+  --aura-surface: #ffffff;
+
+  --aura-highlight: rgba(100, 120, 150, 0.055);
+  --aura-divider: rgba(100, 120, 150, 0.12);
+}
+
+/* =====================================================
+   LIGHT THEME — ADVANCED
+===================================================== */
+
+.buddies-intelligence-advanced[data-intelligence-theme="light"],
+.buddies-intelligence-card-advanced[data-intelligence-theme="light"] {
+  --aura-accent: #8050dc;
+  --aura-glow: rgba(128, 80, 220, 0.12);
+
+  --aura-text: #52338f;
+  --aura-muted: #6c568e;
+
+  --aura-border: #d9c7ff;
+
+  --aura-background: #f1eaff;
+  --aura-surface: #fdfbff;
+
+  --aura-highlight: rgba(128, 80, 220, 0.055);
+  --aura-divider: rgba(128, 80, 220, 0.12);
+}
+
+/* =====================================================
+   LIGHT THEME — EXPERT
+===================================================== */
+
+.buddies-intelligence-expert[data-intelligence-theme="light"],
+.buddies-intelligence-card-expert[data-intelligence-theme="light"] {
+  --aura-accent: #9b701b;
+  --aura-glow: rgba(195, 151, 52, 0.13);
+
+  --aura-text: #6d4d14;
+  --aura-muted: #79643d;
+
+  --aura-border: #e8d39e;
+
+  --aura-background: #fff2cf;
+  --aura-surface: #fffdf6;
+
+  --aura-highlight: rgba(195, 151, 52, 0.06);
+  --aura-divider: rgba(195, 151, 52, 0.16);
+}
+
+/* =====================================================
+   LIGHT THEME — LOCKED
+===================================================== */
+
+.buddies-intelligence-locked[data-intelligence-theme="light"] {
+  --aura-accent: #777c8d;
+  --aura-glow: transparent;
+
+  --aura-text: #626779;
+  --aura-muted: #777c8d;
+
+  --aura-border: #dedfe7;
+
+  --aura-background: #f1f2f6;
+  --aura-surface: #f9f9fc;
+}
+
+/* =====================================================
+   AUTOMATIC THEME
+   Dark appearance remains the default.
+   Light appearance can follow system preferences.
+===================================================== */
+
+@media (prefers-color-scheme: light) {
+  .buddies-intelligence-essential[data-intelligence-theme="auto"],
+  .buddies-intelligence-card-essential[data-intelligence-theme="auto"] {
+    --aura-accent: #526d90;
+    --aura-glow: rgba(100, 120, 150, 0.1);
+    --aura-text: #34445d;
+    --aura-muted: #596b83;
+    --aura-border: #d3deeb;
+    --aura-background: #f0f4fa;
+    --aura-surface: #ffffff;
+    --aura-highlight: rgba(100, 120, 150, 0.055);
+    --aura-divider: rgba(100, 120, 150, 0.12);
+  }
+
+  .buddies-intelligence-advanced[data-intelligence-theme="auto"],
+  .buddies-intelligence-card-advanced[data-intelligence-theme="auto"] {
+    --aura-accent: #8050dc;
+    --aura-glow: rgba(128, 80, 220, 0.12);
+    --aura-text: #52338f;
+    --aura-muted: #6c568e;
+    --aura-border: #d9c7ff;
+    --aura-background: #f1eaff;
+    --aura-surface: #fdfbff;
+    --aura-highlight: rgba(128, 80, 220, 0.055);
+    --aura-divider: rgba(128, 80, 220, 0.12);
+  }
+
+  .buddies-intelligence-expert[data-intelligence-theme="auto"],
+  .buddies-intelligence-card-expert[data-intelligence-theme="auto"] {
+    --aura-accent: #9b701b;
+    --aura-glow: rgba(195, 151, 52, 0.13);
+    --aura-text: #6d4d14;
+    --aura-muted: #79643d;
+    --aura-border: #e8d39e;
+    --aura-background: #fff2cf;
+    --aura-surface: #fffdf6;
+    --aura-highlight: rgba(195, 151, 52, 0.06);
+    --aura-divider: rgba(195, 151, 52, 0.16);
+  }
+
+  .buddies-intelligence-locked[data-intelligence-theme="auto"] {
+    --aura-accent: #777c8d;
+    --aura-glow: transparent;
+    --aura-text: #626779;
+    --aura-muted: #777c8d;
+    --aura-border: #dedfe7;
+    --aura-background: #f1f2f6;
+    --aura-surface: #f9f9fc;
+  }
+}
+
+/* =====================================================
+   DESKTOP MICRO-INTERACTIONS
+===================================================== */
+
+@media (hover: hover) and (pointer: fine) {
+  .buddies-intelligence-badge:not(.buddies-intelligence-locked):hover {
+    transform: translateY(-1px);
+
+    box-shadow:
+      0 5px 20px var(--aura-glow),
+      inset 0 1px 0 var(--aura-highlight);
+  }
+
+  .buddies-intelligence-card:hover {
+    transform: translateY(-3px);
+
+    box-shadow:
+      0 12px 35px var(--aura-glow),
+      inset 0 1px 0 var(--aura-highlight);
+  }
+
+  .buddies-intelligence-expert:hover::after {
+    animation: buddiesAuraShimmer 0.9s ease-out;
+  }
+
+  .buddies-intelligence-capability:hover {
+    border-color: var(--aura-border);
+  }
+}
+
+@keyframes buddiesAuraShimmer {
+  from {
+    transform: translateX(-110%);
+  }
+
+  to {
+    transform: translateX(110%);
+  }
+}
+
+/* =====================================================
+   AUTHENTICATION PLACEHOLDERS
+===================================================== */
+
+[data-buddies-intelligence]:empty {
+  display: none;
+}
+
+/* =====================================================
+   TABLET RESPONSIVENESS
+===================================================== */
+
+@media (max-width: 900px) {
+  .buddies-intelligence-card {
+    padding: 20px;
+
+    border-radius: 17px;
+  }
+
+  .buddies-intelligence-tagline {
+    font-size: 18px;
+  }
+}
+
+/* =====================================================
+   MOBILE RESPONSIVENESS
+===================================================== */
+
+@media (max-width: 600px) {
+  .buddies-intelligence-badge {
+    gap: 6px;
+
+    padding: 7px 11px;
+
+    font-size: 11px;
+  }
+
+  .buddies-intelligence-compact {
+    gap: 4px;
+
+    padding: 4px 8px;
+
+    font-size: 10px;
+  }
+
+  .buddies-intelligence-card {
+    padding: 17px;
+
+    border-radius: 15px;
+  }
+
+  .buddies-intelligence-tagline {
+    margin-top: 17px;
+
+    font-size: 17px;
+  }
+
+  .buddies-intelligence-description {
+    margin-bottom: 17px;
+
+    font-size: 12px;
+  }
+
+  .buddies-intelligence-capability {
+    padding: 11px 12px;
+
+    font-size: 11px;
+  }
+
+  .buddies-intelligence-capability strong {
+    font-size: 11px;
+  }
+}
+
+/* =====================================================
+   SMALL MOBILE DEVICES
+===================================================== */
+
+@media (max-width: 380px) {
+  .buddies-intelligence-card {
+    padding: 14px;
+  }
+
+  .buddies-intelligence-capability {
+    align-items: flex-start;
+    flex-direction: column;
+
+    gap: 5px;
+  }
+
+  .buddies-intelligence-capability span {
+    flex: none;
+  }
+}
+
+/* =====================================================
+   ACCESSIBILITY — REDUCED MOTION
+===================================================== */
+
+@media (prefers-reduced-motion: reduce) {
+  .buddies-intelligence-badge,
+  .buddies-intelligence-card,
+  .buddies-intelligence-capability {
+    transition: none !important;
+
+    transform: none !important;
+  }
+
+  .buddies-intelligence-expert::after {
+    animation: none !important;
+  }
+}
+
+/* =====================================================
+   ACCESSIBILITY — HIGH CONTRAST
+===================================================== */
+
+@media (forced-colors: active) {
+  .buddies-intelligence-badge,
+  .buddies-intelligence-card,
+  .buddies-intelligence-capability {
+    border: 1px solid CanvasText;
+
+    box-shadow: none;
+  }
+
+  .buddies-intelligence-card-accent,
+  .buddies-intelligence-badge::before,
+  .buddies-intelligence-badge::after,
+  .buddies-intelligence-card::before {
+    display: none;
+  }
+}
+
+/* =====================================================
+   END — BUDDIES AURA DESIGN SYSTEM 2.0
+===================================================== */
