@@ -595,124 +595,41 @@ function saveCompanionSession(user) {
 // BUDDIES DASHBOARD INTELLIGENCE 1.0
 // =====================================================
 
-const DASHBOARD_INTELLIGENCE_THEMES = Object.freeze({
-  free: Object.freeze({
-    name: "Essential Intelligence",
-    shortName: "Essential",
-    symbol: "\u2726",
-    description:
-      "Everyday conversations, foundational expertise and personalized support.",
-    upgrade:
-      "Explore Standard for Advanced Intelligence, specialized expertise and expanded context."
-  }),
-
-  standard: Object.freeze({
-    name: "Advanced Intelligence",
-    shortName: "Advanced",
-    symbol: "\u2726\u2726",
-    description:
-      "Specialized expertise, enhanced personalization and expanded conversation context.",
-    upgrade:
-      "Explore Premium for Expert Intelligence, advanced expertise and deeper personalization."
-  }),
-
-  premium: Object.freeze({
-    name: "Expert Intelligence",
-    shortName: "Expert",
-    symbol: "\u2726\u2726\u2726",
-    description:
-      "Advanced expertise, deeper personalization and the largest available context allowance.",
-    upgrade: ""
-  })
-});
-
-
+// Shared intelligence presentation; subscription access remains server-authoritative.
 function getDashboardIntelligenceProfile() {
-  if (!dashboardIsAuthenticated()) {
-    return null;
-  }
-
-  const engine = getDashboardFeatureAccess();
-
-  const requestedPlan = engine.getCurrentPlan();
-
-  const plan = Object.prototype.hasOwnProperty.call(
-    DASHBOARD_INTELLIGENCE_THEMES,
-    requestedPlan
-  )
-    ? requestedPlan
-    : "free";
-
-  const capabilities =
-    engine.getIntelligenceCapabilities() || {};
-
+  const display = window.BuddiesIntelligenceDisplay;
+  if (!dashboardIsAuthenticated() || !display) return null;
+  const { plan, tier, capabilities, upgrade } = display.getIntelligenceProfile();
   return {
     plan,
-    theme: DASHBOARD_INTELLIGENCE_THEMES[plan],
-    capabilities
+    theme: {
+      name: capabilities.name + " Intelligence",
+      shortName: capabilities.name,
+      symbol: tier.icon,
+      description: tier.description,
+      upgrade: upgrade.description
+    },
+    capabilities: { ...capabilities, expertiseLevel: capabilities.expertise }
   };
 }
 
-
-function createDashboardIntelligenceBadge(
-  compact = false,
-  locked = false
-) {
-  if (!dashboardIsAuthenticated()) {
-    return "";
-  }
-
-  if (locked) {
-    return `
-      <span class="dashboard-intelligence-badge intelligence-locked">
-        <span aria-hidden="true">&#128274;</span>
-        <span>Companion Locked</span>
-      </span>
-    `;
-  }
-
+function createDashboardIntelligenceBadge(compact = false, locked = false) {
   const profile = getDashboardIntelligenceProfile();
-
-  if (!profile) {
-    return "";
-  }
-
-  const { plan, theme } = profile;
-
-  const label = compact
-    ? theme.shortName
-    : theme.name;
-
-  return `
-    <span
-      class="dashboard-intelligence-badge intelligence-${plan}
-        ${compact ? "intelligence-compact" : ""}"
-      aria-label="${escapeHTML(theme.name)}"
-    >
-      <span class="intelligence-symbol" aria-hidden="true">
-        ${escapeHTML(theme.symbol)}
-      </span>
-
-      <span>${escapeHTML(label)}</span>
-    </span>
-  `;
+  if (!profile) return "";
+  const badge = window.BuddiesIntelligenceDisplay.createBadge({
+    plan: profile.plan, compact, locked, theme: "light", showLabel: !compact
+  });
+  badge.classList.add("dashboard-intelligence-badge",
+    locked ? "intelligence-locked" : "intelligence-" + profile.plan);
+  if (compact) badge.classList.add("intelligence-compact");
+  const icon = badge.querySelector(".buddies-intelligence-icon");
+  if (icon) icon.classList.add("intelligence-symbol");
+  return badge.outerHTML;
 }
-
 
 function formatDashboardIntelligenceValue(value) {
-  if (value === null || value === undefined || value === "") {
-    return "--";
-  }
-
-  const number = Number(value);
-
-  if (!Number.isFinite(number) || number < 0) {
-    return "--";
-  }
-
-  return number.toLocaleString();
+  return window.BuddiesIntelligenceDisplay?.formatNumber(value) ?? "--";
 }
-
 
 function clearDashboardIntelligence() {
   [

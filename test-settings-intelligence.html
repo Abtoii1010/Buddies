@@ -246,14 +246,7 @@
 
         assert(dashboardScript, "Dashboard JavaScript not found.");
 
-        const intelligenceScript = parsed.createElement("script");
-
-        intelligenceScript.src = "./intelligenceDisplay.js";
-
-        dashboardScript.parentNode.insertBefore(
-          intelligenceScript,
-          dashboardScript,
-        );
+        // The base dashboard fixture already loads shared intelligence.
 
         // Load actual stylesheets.
 

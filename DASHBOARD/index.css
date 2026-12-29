@@ -1582,59 +1582,7 @@ textarea:focus-visible {
   margin: 0 0 20px;
 }
 
-.dashboard-intelligence-badge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 7px;
-  max-width: 100%;
-  padding: 8px 13px;
-  border: 1px solid transparent;
-  border-radius: 30px;
-  font-size: 12px;
-  font-weight: 750;
-  line-height: 1.5;
-  overflow-wrap: anywhere;
-}
-
-.intelligence-symbol {
-  font-size: 14px;
-  letter-spacing: 1px;
-}
-
-.intelligence-free {
-  color: #475569;
-  background: #f1f5f9;
-  border-color: #cbd5e1;
-}
-
-.intelligence-standard {
-  color: #6840c1;
-  background: #f0eaff;
-  border-color: #d8c8ff;
-}
-
-.intelligence-premium {
-  color: #805500;
-  background: #fff4d4;
-  border-color: #ead08b;
-}
-
-.intelligence-locked {
-  color: #626274;
-  background: #f3f3f7;
-  border-color: #dedee7;
-}
-
-.intelligence-compact {
-  padding: 5px 10px;
-  font-size: 10px;
-}
-
-.intelligence-compact .intelligence-symbol {
-  font-size: 11px;
-}
+/* Shared badge styles live in intelligenceDisplay.css. */
 
 .card-intelligence-slot {
   margin-bottom: 12px;
