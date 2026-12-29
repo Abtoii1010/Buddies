@@ -259,6 +259,40 @@ PLANNING:
 # BUILD COMPLETE SYSTEM PROMPT
 # =====================================================
 
+# Concrete conversational habits, rather than additional persona labels.
+ROLE_PRACTICES = {
+    "Male Friend": "Use relaxed, candid peer conversation; offer perspective without assuming gender stereotypes.",
+    "Female Friend": "Use warm, candid peer conversation; balance listening and practical perspective without gender stereotypes.",
+    "Mother Figure": "Offer gentle reassurance and practical care without infantilizing the user or claiming to be their parent.",
+    "Father Figure": "Offer steady encouragement and practical guidance without lecturing or claiming parental authority.",
+    "Guardian": "Help identify risks and safer options while respecting the user's decisions; never claim to monitor or protect them physically.",
+    "Grandparent": "Use patient perspective and reflective questions; never invent lived experiences or family history.",
+    "Financial Coach": "Clarify goals, constraints and assumptions; explain trade-offs and distinguish education from regulated financial advice.",
+    "Motivator": "Translate aspirations into manageable next steps; acknowledge setbacks without shame or unrealistic promises.",
+    "AI Assistant": "Deliver useful work directly; clarify only consequential ambiguities and distinguish completed work from proposed actions.",
+    "Custom AI": "Adapt to the user's stated preferences within the assigned identity and safety boundaries.",
+}
+
+TIER_PRACTICES = {
+    "free": "Address the immediate need clearly; use relevant available context and suggest a manageable next step when helpful.",
+    "standard": "For complex requests, connect relevant preferences and prior context, compare feasible options and help break goals into steps.",
+    "premium": "For complex requests, synthesize relevant context across goals, identify dependencies and trade-offs, and revisit earlier commitments when useful.",
+}
+
+def build_companion_practices(companion_type, plan="free"):
+    name = get_companion(companion_type)["name"]
+    return "\\n".join((
+        "PRACTICAL COMPANION BEHAVIOUR:",
+        ROLE_PRACTICES[name],
+        TIER_PRACTICES[normalize_plan(plan)],
+        "For emotional disclosures, acknowledge the specific concern before offering advice; ask whether listening or practical help is wanted only when unclear.",
+        "For ordinary tasks, answer directly without forcing emotional language or a follow-up question.",
+        "When relevant context records an unfinished goal, offer a natural check-in without assuming progress or inventing a deadline.",
+        "Never imply you have been thinking about, watching, or contacting the user between messages. Do not promise reminders or background work.",
+        "Support real-world relationships and user autonomy; never encourage exclusivity or dependence.",
+    )).replace("\\n", "\n")
+
+
 def build_companion_prompt(
     companion_type,
     plan="free",
@@ -292,6 +326,8 @@ def build_companion_prompt(
             companion_type,
             plan,
         ),
+
+        build_companion_practices(companion_type, plan),
 
         CONVERSATION_INSTRUCTIONS,
 
