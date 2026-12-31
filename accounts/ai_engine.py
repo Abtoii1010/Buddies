@@ -3,6 +3,10 @@ import logging
 import anthropic
 
 from django.conf import settings
+
+# BUDDIES PROMPT CACHE INTEGRATION
+
+from .prompt_cache import build_system_payload
 from django.utils import timezone
 
 from .models import Message
@@ -253,6 +257,8 @@ def build_companion_instructions(
     profile,
     plan=None,
     companion_type=None,
+    *,
+    return_sections=False,
 ):
 
     effective_plan = get_effective_ai_plan(profile)
@@ -287,9 +293,7 @@ def build_companion_instructions(
         plan=effective_plan,
     )
 
-    sections = [
-
-        system_prompt,
+    dynamic_sections = [
 
         "PREFERRED COMMUNICATION STYLE:\n"
         + communication_rules.strip(),
@@ -299,7 +303,16 @@ def build_companion_instructions(
         IMAGE_UNDERSTANDING_INSTRUCTIONS.strip(),
     ]
 
-    return "\n\n".join(sections)
+    dynamic_prompt = "\n\n".join(dynamic_sections)
+
+    if return_sections:
+
+        return system_prompt, dynamic_prompt
+
+    return "\n\n".join([
+        system_prompt,
+        dynamic_prompt,
+    ])
 
 
 # ==========================================
@@ -427,6 +440,87 @@ def build_personalized_context(
 # CONVERSATION HISTORY
 # ==========================================
 
+# BUDDIES IMAGE CONTEXT OPTIMIZATION
+
+def select_relevant_image_message(messages):
+    """
+    Select an image only when relevant to the latest request.
+    """
+
+    import re
+
+    user_messages = [
+        message
+        for message in messages
+        if message.role == "user"
+    ]
+
+    if not user_messages:
+        return None
+
+    latest = user_messages[-1]
+
+    # Always process a newly submitted image.
+
+    if latest.image_public_id:
+        return latest
+
+    text = (latest.content or "").strip().casefold()
+
+    if not text:
+        return None
+
+    previous_image = next(
+        (
+            message
+            for message in reversed(user_messages[:-1])
+            if message.image_public_id
+        ),
+        None,
+    )
+
+    if previous_image is None:
+        return None
+
+    # Explicit references to an earlier image.
+
+    image_reference = re.search(
+        r"\b(?:image|picture|photo|screenshot|photograph)\b",
+        text,
+    )
+
+    if image_reference:
+        return previous_image
+
+    # Contextual follow-ups immediately after an image.
+
+    if (
+        len(user_messages) >= 2
+        and user_messages[-2] == previous_image
+    ):
+
+        followup_patterns = (
+            r"what do you think",
+            r"what about (?:this|that|it)",
+            r"explain (?:this|that|it)",
+            r"describe (?:this|that|it)",
+            r"look again",
+            r"look closer",
+            r"can you see",
+            r"what is (?:this|that|it)",
+            r"tell me more",
+            r"what does (?:this|that|it) mean",
+        )
+
+        if any(
+            re.search(pattern, text)
+            for pattern in followup_patterns
+        ):
+            return previous_image
+
+    return None
+
+
 def get_ai_history(
     conversation,
     limit=10,
@@ -438,6 +532,7 @@ def get_ai_history(
         Message.objects.filter(
             conversation=conversation,
             role__in=("user", "assistant"),
+            excluded_from_ai_context=False,
         ).order_by(
             "-created_at",
             "-id",
@@ -446,17 +541,7 @@ def get_ai_history(
 
     messages.reverse()
 
-    latest_image_message = next(
-        (
-            message
-            for message in reversed(messages)
-            if (
-                message.role == "user"
-                and message.image_public_id
-            )
-        ),
-        None,
-    )
+    latest_image_message = select_relevant_image_message(messages)
 
     history = []
 
@@ -734,6 +819,18 @@ def record_ai_usage(
 
             output_tokens=usage.output_tokens,
 
+            cache_creation_input_tokens=getattr(
+                usage,
+                "cache_creation_input_tokens",
+                0,
+            ) or 0,
+
+            cache_read_input_tokens=getattr(
+                usage,
+                "cache_read_input_tokens",
+                0,
+            ) or 0,
+
             provider_response_id=provider_response_id,
         )
 
@@ -749,6 +846,45 @@ def record_ai_usage(
 # ==========================================
 # GENERATE INTELLIGENT AI RESPONSE
 # ==========================================
+
+
+# BUDDIES RESPONSE OPTIMIZATION
+
+def build_response_budget_instructions(plan):
+
+    budgets = {
+        "free": 180,
+        "standard": 320,
+        "premium": 500,
+    }
+
+    target = budgets.get(plan, 180)
+
+    return (
+        "RESPONSE BUDGET GUIDANCE\n"
+        f"Aim for at most {target} words for substantial answers. "
+        "Use fewer words whenever sufficient. "
+        "Give the useful core answer first. "
+        "Complete the answer within the available token budget. "
+        "Avoid repetitive introductions and unnecessary detail. "
+        "Ask only essential follow-up questions. "
+        "For complex requests, provide a concise usable solution. "
+        "Preserve accuracy, safety, personality and expertise. "
+        "Never reduce factual accuracy based on subscription tier."
+    )
+
+
+def get_model_response_options(model):
+
+    if model == "claude-haiku-5-5":
+        return {
+            "thinking": {
+                "type": "disabled",
+            },
+        }
+
+    return {}
+
 
 def generate_ai_response(profile, conversation):
     """
@@ -842,6 +978,20 @@ def generate_ai_response(profile, conversation):
         history
     )
 
+    # BUDDIES GOAL INTELLIGENCE INTEGRATION
+
+    from .goal_integration import (
+        prepare_goal_intelligence,
+        safely_process_goal_activity,
+    )
+
+    goal_intelligence = prepare_goal_intelligence(
+        user=profile.user,
+        message=latest_message,
+        companion_type=companion_type,
+        plan=plan,
+    )
+
     # ======================================
     # RETRIEVE RELEVANT MEMORIES
     # ======================================
@@ -859,13 +1009,17 @@ def generate_ai_response(profile, conversation):
     # BUILD TRUSTED SYSTEM INSTRUCTIONS
     # ======================================
 
-    system_prompt = build_companion_instructions(
+    stable_prompt, dynamic_prompt = (
+        build_companion_instructions(
 
-        profile=profile,
+            profile=profile,
 
-        plan=plan,
+            plan=plan,
 
-        companion_type=companion_type,
+            companion_type=companion_type,
+
+            return_sections=True,
+        )
     )
 
     # ======================================
@@ -883,6 +1037,28 @@ def generate_ai_response(profile, conversation):
     # PREPARE ANTHROPIC MESSAGES
     # ======================================
 
+    dynamic_prompt += (
+        "\n\n" + goal_intelligence["instructions"]
+    )
+
+    dynamic_prompt = "\n\n".join(
+        section for section in (
+            dynamic_prompt,
+            build_response_budget_instructions(plan),
+        ) if section
+    )
+
+    system_prompt = build_system_payload(
+        stable_prompt=stable_prompt,
+        dynamic_prompt=dynamic_prompt,
+    )
+
+    if goal_intelligence["context"]:
+
+        personalized_context += (
+            "\n\n" + goal_intelligence["context"]
+        )
+
     api_messages = prepare_api_messages(
 
         history=history,
@@ -899,6 +1075,7 @@ def generate_ai_response(profile, conversation):
         model=config["model"],
 
         max_tokens=config["max_tokens"],
+        **get_model_response_options(config["model"]),
 
         system=system_prompt,
 
@@ -942,6 +1119,20 @@ def generate_ai_response(profile, conversation):
             "The AI returned an empty response."
         )
 
+    # Persist goal activity after a successful AI response.
+
+    if getattr(response, "stop_reason", None) == "max_tokens":
+        response_text += (
+            "\n\n[Response reached its length limit. "
+            "You can ask me to continue.]"
+        )
+
+    goal_activity = safely_process_goal_activity(
+        user=profile.user,
+        message=latest_message,
+        companion_type=companion_type,
+    )
+
     # ======================================
     # RETURN RESPONSE AND TOKEN USAGE
     # ======================================
@@ -979,4 +1170,14 @@ def generate_ai_response(profile, conversation):
         ),
 
         "memories_used": len(memories),
+
+        "goals_used": goal_intelligence["goals_used"],
+
+        "goals_recognized": len(
+            goal_activity["recognized_goals"]
+        ),
+
+        "goal_progress_events": len(
+            goal_activity["progress_events"]
+        ),
     }

@@ -425,6 +425,10 @@ def extract_memories_from_message(
         "don't store",
         "do not store",
         "keep this private",
+        "don't track",
+        "do not track",
+        "don't record",
+        "do not record",
     )
 
     if any(
@@ -850,3 +854,74 @@ def get_memory_statistics(user):
             memory_type="situation"
         ).count(),
     }
+
+
+
+# BUDDIES LEGACY GOAL MEMORY ALIGNMENT
+
+from functools import wraps as _goal_memory_wraps
+
+
+_original_save_memory = save_memory
+_original_extract_memories = extract_memories_from_message
+_original_get_relevant_memories = get_relevant_memories
+
+
+def _legacy_memory_type(memory):
+
+    if isinstance(memory, dict):
+        return memory.get(
+            "memory_type",
+            memory.get("type", ""),
+        )
+
+    return getattr(memory, "memory_type", "")
+
+
+@_goal_memory_wraps(_original_save_memory)
+def save_memory(*args, **kwargs):
+
+    import inspect
+
+    bound = inspect.signature(
+        _original_save_memory
+    ).bind(*args, **kwargs)
+
+    bound.apply_defaults()
+
+    memory_type = bound.arguments.get("memory_type")
+
+    if memory_type == "goal":
+        return None
+
+    return _original_save_memory(*args, **kwargs)
+
+
+@_goal_memory_wraps(_original_extract_memories)
+def extract_memories_from_message(*args, **kwargs):
+
+    memories = _original_extract_memories(
+        *args,
+        **kwargs,
+    )
+
+    return [
+        memory
+        for memory in memories
+        if _legacy_memory_type(memory) != "goal"
+    ]
+
+
+@_goal_memory_wraps(_original_get_relevant_memories)
+def get_relevant_memories(*args, **kwargs):
+
+    memories = _original_get_relevant_memories(
+        *args,
+        **kwargs,
+    )
+
+    return [
+        memory
+        for memory in memories
+        if _legacy_memory_type(memory) != "goal"
+    ]

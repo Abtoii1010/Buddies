@@ -1698,7 +1698,32 @@ def send_message(request, conversation_id):
         # GENERATE AI RESPONSE
         # ======================================
 
-        if settings.ANTHROPIC_API_KEY:
+        # BUDDIES UNIFIED MEMORY PIPELINE
+
+        from .memory_pipeline import process_message_memory
+
+        memory_result = process_message_memory(
+            user=request.user,
+            message=content,
+        )
+
+        memory_acknowledgement = memory_result[
+            "acknowledgement"
+        ]
+
+        if memory_acknowledgement:
+
+            companion_text = memory_acknowledgement
+
+            if uploaded_image:
+
+                companion_text += (
+                    "\n\n"
+                    "Please send your image separately "
+                    "if you would like me to analyze it."
+                )
+
+        elif settings.ANTHROPIC_API_KEY:
 
             ai_result = generate_ai_response(
                 profile,
@@ -1709,7 +1734,6 @@ def send_message(request, conversation_id):
 
         else:
 
-            # Text-only fallback.
             companion_text = generate_response(
                 profile,
                 conversation,

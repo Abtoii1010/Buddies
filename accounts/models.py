@@ -222,6 +222,12 @@ class Message(models.Model):
 
     content = models.TextField(blank=True, default="")
 
+    excluded_from_ai_context = models.BooleanField(
+        default=False,
+        db_index=True,
+    )
+
+
     image_public_id = models.CharField(
         max_length=255,
         blank=True,
@@ -412,3 +418,8 @@ class PaystackWebhookEvent(models.Model):
 # ==========================================
 
 from .usage_models import AIUsageRecord
+
+# COMPANION GOAL TRACKING
+from .goal_models import CompanionGoal, GoalProgress
+
+from .goal_preferences import GoalPreferences

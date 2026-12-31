@@ -128,10 +128,28 @@ def get_model_pricing(model):
     ):
         return None
 
-    return {
+    result = {
         "input": input_price,
         "output": output_price,
     }
+
+    for key in ("cache_creation", "cache_read"):
+
+        try:
+            price = Decimal(str(model_pricing[key]))
+
+            if price.is_finite() and price > 0:
+                result[key] = price
+
+        except (
+            KeyError,
+            InvalidOperation,
+            TypeError,
+            ValueError,
+        ):
+            pass
+
+    return result
 
 
 # ==========================================
@@ -158,10 +176,14 @@ def calculate_token_cost(
 # AI REQUEST COST
 # ==========================================
 
+# BUDDIES CACHE-AWARE COST TRACKING
+
 def calculate_ai_cost(
     model,
     input_tokens,
     output_tokens,
+    cache_creation_input_tokens=0,
+    cache_read_input_tokens=0,
 ):
 
     input_tokens = normalize_token_count(
@@ -172,17 +194,46 @@ def calculate_ai_cost(
         output_tokens
     )
 
-    total_tokens = input_tokens + output_tokens
+    cache_creation_input_tokens = normalize_token_count(
+        cache_creation_input_tokens
+    )
+
+    cache_read_input_tokens = normalize_token_count(
+        cache_read_input_tokens
+    )
+
+    total_tokens = (
+        input_tokens
+        + output_tokens
+        + cache_creation_input_tokens
+        + cache_read_input_tokens
+    )
 
     pricing = get_model_pricing(model)
 
-    if pricing is None:
+    missing_cache_pricing = (
+        pricing is not None
+        and (
+            (
+                cache_creation_input_tokens > 0
+                and "cache_creation" not in pricing
+            )
+            or (
+                cache_read_input_tokens > 0
+                and "cache_read" not in pricing
+            )
+        )
+    )
+
+    if pricing is None or missing_cache_pricing:
 
         return {
             "model": model,
             "input_tokens": input_tokens,
             "output_tokens": output_tokens,
             "total_tokens": total_tokens,
+            "cache_creation_input_tokens": cache_creation_input_tokens,
+            "cache_read_input_tokens": cache_read_input_tokens,
             "input_cost_usd": None,
             "output_cost_usd": None,
             "total_cost_usd": None,
@@ -192,6 +243,16 @@ def calculate_ai_cost(
     input_cost = calculate_token_cost(
         input_tokens,
         pricing["input"],
+    )
+
+    input_cost += calculate_token_cost(
+        cache_creation_input_tokens,
+        pricing.get("cache_creation", 0),
+    )
+
+    input_cost += calculate_token_cost(
+        cache_read_input_tokens,
+        pricing.get("cache_read", 0),
     )
 
     output_cost = calculate_token_cost(
@@ -207,6 +268,10 @@ def calculate_ai_cost(
         "output_tokens": output_tokens,
 
         "total_tokens": total_tokens,
+
+        "cache_creation_input_tokens": cache_creation_input_tokens,
+
+        "cache_read_input_tokens": cache_read_input_tokens,
 
         "input_cost_usd": input_cost.quantize(
             ZERO_COST
@@ -269,12 +334,16 @@ def build_usage_record(
     output_tokens,
     conversation_id=None,
     provider_response_id=None,
+    cache_creation_input_tokens=0,
+    cache_read_input_tokens=0,
 ):
 
     cost = calculate_ai_cost(
         model=model,
         input_tokens=input_tokens,
         output_tokens=output_tokens,
+        cache_creation_input_tokens=cache_creation_input_tokens,
+        cache_read_input_tokens=cache_read_input_tokens,
     )
 
     return {
@@ -300,6 +369,10 @@ def build_usage_record(
         "output_tokens": cost["output_tokens"],
 
         "total_tokens": cost["total_tokens"],
+
+        "cache_creation_input_tokens": cost["cache_creation_input_tokens"],
+
+        "cache_read_input_tokens": cost["cache_read_input_tokens"],
 
         "input_cost_usd": cost["input_cost_usd"],
 
@@ -347,6 +420,14 @@ def save_usage_record(record):
         "output_tokens": record["output_tokens"],
 
         "total_tokens": record["total_tokens"],
+
+        "cache_creation_input_tokens": record.get(
+            "cache_creation_input_tokens", 0
+        ),
+
+        "cache_read_input_tokens": record.get(
+            "cache_read_input_tokens", 0
+        ),
 
         "input_cost_usd": record["input_cost_usd"],
 
@@ -446,6 +527,8 @@ def track_ai_usage(
     output_tokens,
     conversation_id=None,
     provider_response_id=None,
+    cache_creation_input_tokens=0,
+    cache_read_input_tokens=0,
 ):
 
     record = build_usage_record(
@@ -465,6 +548,8 @@ def track_ai_usage(
         conversation_id=conversation_id,
 
         provider_response_id=provider_response_id,
+        cache_creation_input_tokens=cache_creation_input_tokens,
+        cache_read_input_tokens=cache_read_input_tokens,
     )
 
     record["database_saved"] = False

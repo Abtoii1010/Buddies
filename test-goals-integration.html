@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Buddies Goals Integration Tests</title>
+
+    <style>
+      body {
+        font-family: Arial, sans-serif;
+        background: #101827;
+        color: #e2e8f0;
+        padding: 24px;
+      }
+
+      #summary {
+        padding: 20px;
+        background: #1e293b;
+        border-radius: 12px;
+        font-size: 20px;
+      }
+
+      .pass {
+        color: #86efac;
+      }
+      .fail {
+        color: #fca5a5;
+      }
+
+      iframe {
+        width: 100%;
+        height: 650px;
+        border: 1px solid #475569;
+        border-radius: 12px;
+        background: white;
+      }
+    </style>
+  </head>
+
+  <body>
+    <h1>Buddies Goals Integration Tests</h1>
+
+    <p>Testing the actual Goals Dashboard with a simulated backend.</p>
+
+    <div id="summary">Preparing tests...</div>
+
+    <div id="results"></div>
+
+    <iframe id="fixture" title="Goals dashboard test fixture"></iframe>
+
+    <script src="test-goals-integration.js"></script>
+  </body>
+</html>

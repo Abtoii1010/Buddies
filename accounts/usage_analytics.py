@@ -60,6 +60,10 @@ def format_usage_result(result):
 
         "sum_input_tokens": "total_input_tokens",
 
+        "sum_cache_creation_tokens": "total_cache_creation_input_tokens",
+
+        "sum_cache_read_tokens": "total_cache_read_input_tokens",
+
         "sum_output_tokens": "total_output_tokens",
 
         "sum_all_tokens": "total_tokens",
@@ -81,6 +85,8 @@ def format_usage_result(result):
 
     for field in (
         "total_input_tokens",
+        "total_cache_creation_input_tokens",
+        "total_cache_read_input_tokens",
         "total_output_tokens",
         "total_tokens",
         "average_tokens",
@@ -103,6 +109,46 @@ def format_usage_result(result):
             == result["total_requests"]
         )
 
+    # BUDDIES CACHE ANALYTICS
+
+    ordinary_input = result.get(
+        "total_input_tokens", 0
+    ) or 0
+
+    cache_creation = result.get(
+        "total_cache_creation_input_tokens", 0
+    ) or 0
+
+    cache_read = result.get(
+        "total_cache_read_input_tokens", 0
+    ) or 0
+
+    requests = result.get(
+        "total_requests", 0
+    ) or 0
+
+    cache_hits = result.get(
+        "cache_hit_requests", 0
+    ) or 0
+
+    total_input = (
+        ordinary_input
+        + cache_creation
+        + cache_read
+    )
+
+    result["total_effective_input_tokens"] = total_input
+
+    result["cache_hit_rate"] = (
+        round(cache_hits / requests * 100, 2)
+        if requests else 0
+    )
+
+    result["cached_input_percentage"] = (
+        round(cache_read / total_input * 100, 2)
+        if total_input else 0
+    )
+
     return result
 
 
@@ -121,6 +167,24 @@ def get_usage_aggregations():
         "total_requests": Count("id"),
 
         "sum_input_tokens": Sum("input_tokens"),
+
+        "sum_cache_creation_tokens": Sum(
+            "cache_creation_input_tokens"
+        ),
+
+        "sum_cache_read_tokens": Sum(
+            "cache_read_input_tokens"
+        ),
+
+        "cache_hit_requests": Count(
+            "id",
+            filter=Q(cache_read_input_tokens__gt=0),
+        ),
+
+        "cache_write_requests": Count(
+            "id",
+            filter=Q(cache_creation_input_tokens__gt=0),
+        ),
 
         "sum_output_tokens": Sum("output_tokens"),
 
