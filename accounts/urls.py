@@ -104,3 +104,45 @@ urlpatterns = [
     ),
 
 ]
+
+# BUDDIES GOAL MANAGEMENT API
+
+from . import goal_views
+
+urlpatterns += [
+    path(
+        "goals/",
+        goal_views.goals_view,
+        name="goals",
+    ),
+    path(
+        "goals/preferences/",
+        goal_views.goal_preferences_view,
+        name="goal-preferences",
+    ),
+    path(
+        "goals/clear/",
+        goal_views.goals_clear_view,
+        name="goals-clear",
+    ),
+    path(
+        "goals/<int:goal_id>/",
+        goal_views.goal_detail_view,
+        name="goal-detail",
+    ),
+    path(
+        "goals/<int:goal_id>/progress/",
+        goal_views.goal_progress_view,
+        name="goal-progress",
+    ),
+    path(
+        "goals/<int:goal_id>/status/",
+        goal_views.goal_status_view,
+        name="goal-status",
+    ),
+    path(
+        "goals/<int:goal_id>/delete/",
+        goal_views.goal_delete_view,
+        name="goal-delete",
+    ),
+]

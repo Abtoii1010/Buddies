@@ -15,6 +15,10 @@ from .models import (
 )
 
 
+@override_settings(
+    PAYSTACK_STANDARD_PLAN_CODE="PLAN_STANDARD_TEST",
+    PAYSTACK_PREMIUM_PLAN_CODE="PLAN_PREMIUM_TEST",
+)
 class PaystackWebhookTests(TestCase):
 
     def setUp(self):
@@ -72,6 +76,7 @@ class PaystackWebhookTests(TestCase):
         self.profile.subscription_amount = Decimal("14000.00")
         self.profile.paystack_subscription_code = "SUB_test123"
         self.profile.paystack_customer_code = "CUS_test123"
+        self.profile.paystack_plan_code = "PLAN_STANDARD_TEST"
 
         self.profile.save()
 

@@ -8,6 +8,13 @@
 
     <link rel="stylesheet" href="index.css" />
 
+    <!-- BUDDIES CHAT INTELLIGENCE 1.0 -->
+
+    <link
+      rel="stylesheet"
+      href="../intelligenceDisplay.css"
+    />
+
     <style>
       /* MESSAGE USAGE CARD */
 
@@ -215,6 +222,37 @@
           <span class="online-indicator"></span>
         </div>
 
+        <!-- COMPANION INTELLIGENCE -->
+
+        <details
+          id="chatIntelligencePanel"
+          class="chat-intelligence-panel"
+          hidden
+        >
+          <summary>
+            Companion intelligence
+          </summary>
+
+          <div
+            id="chatSidebarIntelligenceBadge"
+            class="chat-sidebar-intelligence-badge"
+          ></div>
+
+          <div
+            id="chatIntelligenceCapabilities"
+            class="chat-intelligence-capabilities"
+          ></div>
+
+          <a
+            id="chatIntelligenceUpgrade"
+            class="chat-intelligence-upgrade"
+            href="../UPGRADE/index.html"
+            hidden
+          >
+            Explore intelligence plans
+          </a>
+        </details>
+
         <!-- MESSAGE USAGE -->
 
         <div class="message-usage-card">
@@ -257,6 +295,13 @@
 
             <div>
               <h3 id="headerName">Your Companion</h3>
+
+              <div
+                id="chatHeaderIntelligenceBadge"
+                class="chat-header-intelligence-badge"
+                aria-live="polite"
+                hidden
+              ></div>
 
               <p>
                 <span class="online-indicator"></span>
@@ -359,6 +404,7 @@
     </div>
 
     <script src="../featureAccess.js"></script>
+    <script src="../intelligenceDisplay.js"></script>
     <script src="index.js"></script>
   </body>
 </html>

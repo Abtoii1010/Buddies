@@ -1,0 +1,480 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Buddies Chat Integration Tests</title>
+
+    <style>
+      body {
+        background: #111827;
+        color: white;
+        font-family: Arial, sans-serif;
+        padding: 30px;
+      }
+
+      .pass {
+        color: #4ade80;
+      }
+
+      .fail {
+        color: #f87171;
+      }
+
+      #summary {
+        font-size: 24px;
+        font-weight: bold;
+      }
+
+      #mock-chat {
+        display: none;
+      }
+    </style>
+  </head>
+
+  <body>
+    <h1>Buddies Chat Integration Tests</h1>
+
+    <p>Simulated backend — no live API requests</p>
+
+    <div id="summary">Running tests...</div>
+
+    <div id="results"></div>
+
+    <!-- MOCK CHAT ELEMENTS -->
+
+    <div id="mock-chat">
+      <div id="messages"></div>
+
+      <form id="messageForm">
+        <input id="messageInput" />
+        <button id="sendBtn">Send</button>
+      </form>
+
+      <button id="attachImageBtn">Attach</button>
+
+      <span id="planName"></span>
+      <span id="intelligenceLevel"></span>
+      <span id="expertiseLevel"></span>
+
+      <span id="messagesRemaining"></span>
+      <span id="dailyMessageLimit"></span>
+      <span id="messageUsage"></span>
+
+      <div id="messageProgress"></div>
+    </div>
+
+    <script>
+      // SIMULATED BACKEND
+
+      const mockRequests = [];
+
+      function mockUser(plan = "standard") {
+        const limits = {
+          free: 40,
+          standard: 100,
+          premium: 250,
+        };
+
+        const companions = [
+          "AI Assistant",
+          "Male Friend",
+          "Female Friend",
+          "Guardian",
+        ];
+
+        const accessible =
+          plan === "premium"
+            ? companions
+            : plan === "standard"
+              ? companions.slice(0, 3)
+              : companions.slice(0, 1);
+
+        return {
+          success: true,
+
+          user: {
+            id: 1,
+
+            plan: plan,
+
+            planName: plan.charAt(0).toUpperCase() + plan.slice(1),
+
+            subscriptionStatus: plan === "free" ? "free" : "active",
+
+            subscriptionExpiresAt: new Date(
+              Date.now() + 86400000,
+            ).toISOString(),
+
+            activeCompanion: "AI Assistant",
+
+            companionName: "Test Buddy",
+
+            selectedCompanions: companions,
+
+            accessibleCompanions: accessible,
+
+            lockedCompanions: companions.filter(
+              (item) => !accessible.includes(item),
+            ),
+
+            messagesUsed: 10,
+
+            dailyMessageLimit: limits[plan],
+
+            messagesRemaining: limits[plan] - 10,
+
+            capabilities: {
+              plan: plan,
+              messagesUsed: 10,
+              canSendMessage: true,
+              canAddCompanion: false,
+              canReplaceCompanion: plan !== "free",
+            },
+          },
+        };
+      }
+
+      let mockProfile = mockUser();
+
+      let mockUnauthorized = false;
+
+      window.fetch = async function (url, options = {}) {
+        mockRequests.push({
+          url: String(url),
+          method: options.method || "GET",
+        });
+
+        const path = String(url);
+
+        function respond(data, status = 200) {
+          return {
+            ok: status >= 200 && status < 300,
+            status: status,
+            json: async () => data,
+          };
+        }
+
+        if (path.endsWith("/csrf/")) {
+          return respond({
+            csrfToken: "mock-csrf-token",
+          });
+        }
+
+        if (path.endsWith("/me/")) {
+          if (mockUnauthorized) {
+            return respond(
+              {
+                message: "Unauthorized",
+              },
+              401,
+            );
+          }
+
+          return respond(mockProfile);
+        }
+
+        if (path.endsWith("/conversations/create/")) {
+          return respond({
+            success: true,
+            conversation: {
+              id: 100,
+              companion: "AI Assistant",
+            },
+          });
+        }
+
+        if (path.endsWith("/conversations/")) {
+          return respond({
+            success: true,
+            activeCompanion: "AI Assistant",
+            conversations: [
+              {
+                id: 100,
+                companion: "AI Assistant",
+              },
+            ],
+          });
+        }
+
+        if (path.endsWith("/messages/")) {
+          return respond({
+            success: true,
+            companion: "AI Assistant",
+            messages: [],
+          });
+        }
+
+        if (path.endsWith("/send/")) {
+          return respond({
+            success: true,
+
+            usage: {
+              dailyLimit: 100,
+              messagesUsed: 11,
+              messagesRemaining: 89,
+            },
+
+            assistant_message: {
+              role: "assistant",
+              content: "Mock AI response",
+            },
+          });
+        }
+
+        throw new Error("Unexpected API request: " + path);
+      };
+
+      // Prevent test alerts from interrupting execution.
+
+      const mockAlerts = [];
+
+      window.alert = function (message) {
+        mockAlerts.push(String(message));
+      };
+    </script>
+
+    <!-- LOAD REAL BUDDIES SCRIPTS -->
+
+    <script src="./featureAccess.js"></script>
+
+    <script src="./CHAT/index.js"></script>
+
+    <script>
+      let passed = 0;
+      let total = 0;
+
+      function test(name, condition) {
+        total++;
+
+        const row = document.createElement("p");
+
+        row.className = condition ? "pass" : "fail";
+
+        row.textContent = (condition ? "PASS: " : "FAIL: ") + name;
+
+        document.getElementById("results").appendChild(row);
+
+        if (condition) {
+          passed++;
+        }
+      }
+
+      async function waitForChat() {
+        for (let i = 0; i < 100; i++) {
+          if (
+            typeof activeConversationId !== "undefined" &&
+            activeConversationId &&
+            !document.getElementById("sendBtn").disabled
+          ) {
+            return true;
+          }
+
+          await new Promise((resolve) => setTimeout(resolve, 20));
+        }
+
+        return false;
+      }
+
+      async function runTests() {
+        const engine = window.BuddiesFeatureAccess;
+
+        test("Feature Access Engine loaded", !!engine);
+
+        test(
+          "Chat subscription helpers loaded",
+          typeof initializeChatSubscription === "function",
+        );
+
+        if (!engine || typeof initializeChatSubscription !== "function") {
+          return;
+        }
+
+        const ready = await waitForChat();
+
+        test("Chat initialized successfully", ready);
+
+        if (!ready) {
+          return;
+        }
+
+        test("Authenticated subscription initialized", engine.isInitialized());
+
+        test(
+          "Standard subscription recognized",
+          engine.getCurrentPlan() === "standard",
+        );
+
+        test(
+          "Advanced intelligence recognized",
+          engine.getIntelligenceName() === "Advanced",
+        );
+
+        test(
+          "Plan displayed correctly",
+          document.getElementById("planName").textContent === "Standard Plan",
+        );
+
+        test(
+          "Intelligence displayed correctly",
+          document.getElementById("intelligenceLevel").textContent ===
+            "Advanced",
+        );
+
+        test(
+          "Active companion accessible",
+          engine.canAccessCompanion("AI Assistant"),
+        );
+
+        test(
+          "Locked companion restricted",
+          !engine.canAccessCompanion("Guardian"),
+        );
+
+        test("Conversation initialized", activeConversationId === 100);
+
+        test(
+          "Message allowance initialized",
+          engine.getMessageAllowance().remaining === 90,
+        );
+
+        test(
+          "Message allowance displayed",
+          document.getElementById("messagesRemaining").textContent === "90",
+        );
+
+        // TEST ACTUAL CHAT SEND FLOW
+
+        document.getElementById("messageInput").value = "Hello, Buddy!";
+
+        await sendMessage({
+          preventDefault() {},
+        });
+
+        test(
+          "Chat send endpoint called",
+          mockRequests.some((request) => request.url.endsWith("/send/")),
+        );
+
+        test(
+          "Assistant response displayed",
+          document
+            .getElementById("messages")
+            .textContent.includes("Mock AI response"),
+        );
+
+        test(
+          "Engine message usage synchronized",
+          engine.getMessageAllowance().remaining === 89,
+        );
+
+        test(
+          "Chat message usage synchronized",
+          document.getElementById("messagesRemaining").textContent === "89",
+        );
+
+        // PREMIUM UPGRADE
+
+        mockProfile = mockUser("premium");
+
+        await loadUser();
+
+        test(
+          "Premium upgrade recognized",
+          engine.getCurrentPlan() === "premium",
+        );
+
+        test(
+          "Expert intelligence recognized",
+          engine.getIntelligenceName() === "Expert",
+        );
+
+        test(
+          "Previously locked companion restored",
+          engine.canAccessCompanion("Guardian"),
+        );
+
+        test(
+          "Premium allowance synchronized",
+          engine.getMessageAllowance().remaining === 240,
+        );
+
+        // FREE DOWNGRADE
+
+        mockProfile = mockUser("free");
+
+        await loadUser();
+
+        test("Free downgrade recognized", engine.getCurrentPlan() === "free");
+
+        test(
+          "Essential intelligence recognized",
+          engine.getIntelligenceName() === "Essential",
+        );
+
+        test(
+          "Downgraded companion access restricted",
+          !engine.canAccessCompanion("Male Friend"),
+        );
+
+        test(
+          "Free allowance synchronized",
+          engine.getMessageAllowance().remaining === 30,
+        );
+
+        // AUTHENTICATION FAILURE
+
+        mockUnauthorized = true;
+
+        try {
+          await loadUser();
+        } catch (error) {
+          // Expected authentication failure.
+        }
+
+        test(
+          "Authentication failure clears subscription",
+          !engine.isInitialized(),
+        );
+
+        test("Authentication failure clears user", currentUser === null);
+
+        test(
+          "Authentication failure clears conversation",
+          activeConversationId === null,
+        );
+
+        test(
+          "Authentication failure disables sending",
+          document.getElementById("sendBtn").disabled,
+        );
+
+        test(
+          "Authentication failure disables attachments",
+          document.getElementById("attachImageBtn").disabled,
+        );
+
+        // CLEANUP
+
+        clearChatSubscription();
+
+        localStorage.removeItem("buddiesActiveConversation_1_AI%20Assistant");
+      }
+
+      (async function () {
+        try {
+          await runTests();
+        } catch (error) {
+          test("Unexpected error: " + error.message, false);
+
+          console.error(error);
+        }
+
+        const summary = document.getElementById("summary");
+
+        summary.textContent = passed + "/" + total + " tests passed";
+
+        summary.className = passed === total ? "pass" : "fail";
+      })();
+    </script>
+  </body>
+</html>

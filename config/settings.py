@@ -1,4 +1,6 @@
 import os
+import json
+
 from pathlib import Path
 from dotenv import load_dotenv
 
@@ -9,23 +11,74 @@ from django.core.exceptions import ImproperlyConfigured
 
 
 BASE_DIR = Path(__file__).resolve().parent.parent
+
 load_dotenv(BASE_DIR / ".env")
+
+
+# ==========================================
+# ENVIRONMENT HELPERS
+# ==========================================
+
+def env_bool(name, default=False):
+
+    value = os.environ.get(name)
+
+    if value is None:
+        return default
+
+    return value.strip().lower() in (
+        "true",
+        "1",
+        "yes",
+        "on",
+    )
+
+
+def env_json(name, default=None):
+
+    value = os.environ.get(name)
+
+    if not value:
+
+        return {} if default is None else default
+
+    try:
+
+        parsed = json.loads(value)
+
+    except json.JSONDecodeError as exc:
+
+        raise ImproperlyConfigured(
+            f"{name} must contain valid JSON."
+        ) from exc
+
+    if not isinstance(parsed, dict):
+
+        raise ImproperlyConfigured(
+            f"{name} must contain a JSON object."
+        )
+
+    return parsed
 
 
 # ==========================================
 # SECURITY
 # ==========================================
 
-DEBUG = os.environ.get("DEBUG", "True").lower() in (
-    "true", "1", "yes"
-)
+DEBUG = env_bool("DEBUG", True)
 
 SECRET_KEY = os.environ.get("SECRET_KEY")
 
 if not SECRET_KEY:
+
     if DEBUG:
-        SECRET_KEY = "django-insecure-local-development-only"
+
+        SECRET_KEY = (
+            "django-insecure-local-development-only"
+        )
+
     else:
+
         raise ImproperlyConfigured(
             "SECRET_KEY must be configured in production."
         )
@@ -37,15 +90,18 @@ ALLOWED_HOSTS = [
     ".onrender.com",
 ]
 
-render_hostname = os.environ.get("RENDER_EXTERNAL_HOSTNAME")
+render_hostname = os.environ.get(
+    "RENDER_EXTERNAL_HOSTNAME"
+)
 
 if render_hostname:
+
     ALLOWED_HOSTS.append(render_hostname)
 
 
 SECURE_PROXY_SSL_HEADER = (
     "HTTP_X_FORWARDED_PROTO",
-    "https"
+    "https",
 )
 
 
@@ -53,11 +109,85 @@ SECURE_PROXY_SSL_HEADER = (
 # ANTHROPIC AI
 # ==========================================
 
-ANTHROPIC_API_KEY = os.environ.get("ANTHROPIC_API_KEY")
+ANTHROPIC_API_KEY = os.environ.get(
+    "ANTHROPIC_API_KEY"
+)
 
-ANTHROPIC_MODEL = os.environ.get(
-    "ANTHROPIC_MODEL",
-    "claude-haiku-5-5"
+# Existing default model.
+
+ANTHROPIC_MODEL = (
+    os.environ.get("ANTHROPIC_MODEL", "").strip()
+    or "claude-haiku-5-5"
+)
+
+
+# ==========================================
+# SUBSCRIPTION AI MODELS
+# ==========================================
+
+ANTHROPIC_FREE_MODEL = (
+    os.environ.get(
+        "ANTHROPIC_FREE_MODEL",
+        "",
+    ).strip()
+    or ANTHROPIC_MODEL
+)
+
+ANTHROPIC_STANDARD_MODEL = (
+    os.environ.get(
+        "ANTHROPIC_STANDARD_MODEL",
+        "",
+    ).strip()
+    or ANTHROPIC_MODEL
+)
+
+ANTHROPIC_PREMIUM_MODEL = (
+    os.environ.get(
+        "ANTHROPIC_PREMIUM_MODEL",
+        "",
+    ).strip()
+    or ANTHROPIC_MODEL
+)
+
+
+# ==========================================
+# AI MODEL PRICING
+# ==========================================
+
+# Prices must be expressed in USD
+# per one million tokens.
+#
+# Example structure:
+#
+# {
+#     "model-id": {
+#         "input": "3.00",
+#         "output": "15.00"
+#     }
+# }
+#
+# Example prices are illustrative only.
+# Configure actual provider pricing
+# through environment variables.
+
+ANTHROPIC_MODEL_PRICING = env_json(
+    "ANTHROPIC_MODEL_PRICING",
+    {},
+)
+
+
+# ==========================================
+# AI COST TRACKING
+# ==========================================
+
+AI_COST_USD_TO_NGN = os.environ.get(
+    "AI_COST_USD_TO_NGN",
+    "",
+)
+
+AI_USAGE_LOGGING_ENABLED = env_bool(
+    "AI_USAGE_LOGGING_ENABLED",
+    True,
 )
 
 
@@ -67,17 +197,17 @@ ANTHROPIC_MODEL = os.environ.get(
 
 CLOUDINARY_CLOUD_NAME = os.environ.get(
     "CLOUDINARY_CLOUD_NAME",
-    ""
+    "",
 )
 
 CLOUDINARY_API_KEY = os.environ.get(
     "CLOUDINARY_API_KEY",
-    ""
+    "",
 )
 
 CLOUDINARY_API_SECRET = os.environ.get(
     "CLOUDINARY_API_SECRET",
-    ""
+    "",
 )
 
 CLOUDINARY_IMAGE_FOLDER = "buddies/chat-images"
@@ -88,11 +218,12 @@ if (
     and CLOUDINARY_API_KEY
     and CLOUDINARY_API_SECRET
 ):
+
     cloudinary.config(
         cloud_name=CLOUDINARY_CLOUD_NAME,
         api_key=CLOUDINARY_API_KEY,
         api_secret=CLOUDINARY_API_SECRET,
-        secure=True
+        secure=True,
     )
 
 
@@ -110,10 +241,9 @@ PAYSTACK_SECRET_KEY = os.environ.get(
 
 PAYSTACK_BASE_URL = "https://api.paystack.co"
 
-# Nigeria remains the active payment currency.
 PAYSTACK_CURRENCY = os.environ.get(
     "PAYSTACK_CURRENCY",
-    "NGN"
+    "NGN",
 )
 
 PAYSTACK_DISPLAY_CURRENCY = "USD"
@@ -123,29 +253,20 @@ PAYSTACK_DISPLAY_CURRENCY = "USD"
 # BUDDIES SUBSCRIPTION PRICING
 # ==========================================
 
-# Nigerian prices in naira.
-
 PLAN_NGN_PRICES = {
     "standard": 14000,
     "premium": 28000,
 }
-
-# International prices in USD.
 
 PLAN_USD_PRICES = {
     "standard": 9.99,
     "premium": 19.99,
 }
 
-# Existing payment code compatibility.
-# These values remain in naira, not kobo.
-
 PLAN_TEST_PRICES = {
     "standard": 14000,
     "premium": 28000,
 }
-
-# Prices displayed in USD.
 
 PLAN_DISPLAY_PRICES = {
     "standard": 9.99,
@@ -159,17 +280,22 @@ PLAN_DISPLAY_PRICES = {
 
 PAYSTACK_STANDARD_PLAN_CODE = os.environ.get(
     "PAYSTACK_STANDARD_PLAN_CODE",
-    ""
+    "",
 )
 
 PAYSTACK_PREMIUM_PLAN_CODE = os.environ.get(
     "PAYSTACK_PREMIUM_PLAN_CODE",
-    ""
+    "",
 )
 
 PAYSTACK_CALLBACK_URL = os.environ.get(
     "PAYSTACK_CALLBACK_URL",
-    ""
+    "",
+)
+
+PAYSTACK_WEBHOOK_SECRET = os.environ.get(
+    "PAYSTACK_WEBHOOK_SECRET",
+    "",
 )
 
 
@@ -178,14 +304,21 @@ PAYSTACK_CALLBACK_URL = os.environ.get(
 # ==========================================
 
 INSTALLED_APPS = [
+
     "django.contrib.admin",
+
     "django.contrib.auth",
+
     "django.contrib.contenttypes",
+
     "django.contrib.sessions",
+
     "django.contrib.messages",
+
     "django.contrib.staticfiles",
 
     "corsheaders",
+
     "cloudinary",
 
     "accounts",
@@ -197,6 +330,7 @@ INSTALLED_APPS = [
 # ==========================================
 
 MIDDLEWARE = [
+
     "django.middleware.security.SecurityMiddleware",
 
     "whitenoise.middleware.WhiteNoiseMiddleware",
@@ -229,15 +363,20 @@ ROOT_URLCONF = "config.urls"
 # ==========================================
 
 TEMPLATES = [
+
     {
-        "BACKEND": "django.template.backends.django.DjangoTemplates",
+        "BACKEND": (
+            "django.template.backends.django.DjangoTemplates"
+        ),
 
         "DIRS": [],
 
         "APP_DIRS": True,
 
         "OPTIONS": {
+
             "context_processors": [
+
                 "django.template.context_processors.request",
 
                 "django.contrib.auth.context_processors.auth",
@@ -256,25 +395,31 @@ WSGI_APPLICATION = "config.wsgi.application"
 # DATABASE
 # ==========================================
 
-DATABASE_URL = os.environ.get("DATABASE_URL")
+DATABASE_URL = os.environ.get(
+    "DATABASE_URL"
+)
 
 if DATABASE_URL:
 
     DATABASES = {
+
         "default": dj_database_url.parse(
             DATABASE_URL,
             conn_max_age=600,
-            ssl_require=True
-        )
+            ssl_require=True,
+        ),
     }
 
 else:
 
     DATABASES = {
+
         "default": {
+
             "ENGINE": "django.db.backends.sqlite3",
+
             "NAME": BASE_DIR / "db.sqlite3",
-        }
+        },
     }
 
 
@@ -283,18 +428,22 @@ else:
 # ==========================================
 
 AUTH_PASSWORD_VALIDATORS = [
+
     {
         "NAME":
         "django.contrib.auth.password_validation.UserAttributeSimilarityValidator",
     },
+
     {
         "NAME":
         "django.contrib.auth.password_validation.MinimumLengthValidator",
     },
+
     {
         "NAME":
         "django.contrib.auth.password_validation.CommonPasswordValidator",
     },
+
     {
         "NAME":
         "django.contrib.auth.password_validation.NumericPasswordValidator",
@@ -325,11 +474,15 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 
 
 STORAGES = {
+
     "default": {
-        "BACKEND": "django.core.files.storage.FileSystemStorage",
+
+        "BACKEND":
+        "django.core.files.storage.FileSystemStorage",
     },
 
     "staticfiles": {
+
         "BACKEND":
         "whitenoise.storage.CompressedManifestStaticFilesStorage",
     },
@@ -350,8 +503,11 @@ EMAIL_BACKEND = (
 # ==========================================
 
 CORS_ALLOWED_ORIGINS = [
+
     "http://127.0.0.1:5500",
+
     "http://localhost:5500",
+
     "https://buddies-theta.vercel.app",
 ]
 
@@ -363,8 +519,11 @@ CORS_ALLOW_CREDENTIALS = True
 # ==========================================
 
 CSRF_TRUSTED_ORIGINS = [
+
     "http://127.0.0.1:5500",
+
     "http://localhost:5500",
+
     "https://buddies-theta.vercel.app",
 ]
 
@@ -385,6 +544,61 @@ CSRF_COOKIE_HTTPONLY = False
 
 
 # ==========================================
+# AI USAGE LOGGING
+# ==========================================
+
+LOGGING = {
+
+    "version": 1,
+
+    "disable_existing_loggers": False,
+
+    "formatters": {
+
+        "ai_usage": {
+
+            "format": (
+                "{asctime} | "
+                "{levelname} | "
+                "{name} | "
+                "{message}"
+            ),
+
+            "style": "{",
+        },
+    },
+
+    "handlers": {
+
+        "ai_console": {
+
+            "class": "logging.StreamHandler",
+
+            "formatter": "ai_usage",
+
+            "level": "INFO",
+        },
+    },
+
+    "loggers": {
+
+        "buddies.ai_usage": {
+
+            "handlers": ["ai_console"],
+
+            "level": (
+                "INFO"
+                if AI_USAGE_LOGGING_ENABLED
+                else "CRITICAL"
+            ),
+
+            "propagate": False,
+        },
+    },
+}
+
+
+# ==========================================
 # DEFAULT PRIMARY KEY
 # ==========================================
 
@@ -392,10 +606,18 @@ DEFAULT_AUTO_FIELD = (
     "django.db.models.BigAutoField"
 )
 
-# Paystack webhook signing secret
-# Optional while using the legacy test-key signature method.
+# ==========================================
+# AI USAGE DATABASE TRACKING
+# ==========================================
 
-PAYSTACK_WEBHOOK_SECRET = os.environ.get(
-    "PAYSTACK_WEBHOOK_SECRET",
-    ""
+AI_USAGE_TRACKING_ENABLED = env_bool(
+    "AI_USAGE_TRACKING_ENABLED",
+    True,
+)
+
+# BUDDIES PROMPT CACHING CONFIGURATION
+
+AI_PROMPT_CACHING_ENABLED = env_bool(
+    "AI_PROMPT_CACHING_ENABLED",
+    False,
 )

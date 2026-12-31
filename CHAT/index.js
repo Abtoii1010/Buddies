@@ -17,6 +17,440 @@ let selectedImage = null;
 let previewObjectURL = null;
 
 // =====================================================
+// BUDDIES CHAT SUBSCRIPTION INTEGRATION 1.0
+// =====================================================
+
+function getChatFeatureAccess() {
+  const engine = window.BuddiesFeatureAccess;
+
+  if (!engine) {
+    throw new Error(
+      "The Buddies subscription system could not be loaded."
+    );
+  }
+
+  return engine;
+}
+
+
+
+// =====================================================
+// BUDDIES CHAT INTELLIGENCE 1.0
+// =====================================================
+
+let chatIntelligenceExpiryTimer = null;
+
+
+function getChatIntelligenceEngine() {
+  return window.BuddiesIntelligenceDisplay || null;
+}
+
+
+function getChatIntelligenceProfile() {
+  const featureEngine = window.BuddiesFeatureAccess;
+
+  const intelligenceEngine = getChatIntelligenceEngine();
+
+  if (
+    !currentUser ||
+    !featureEngine ||
+    !featureEngine.isInitialized() ||
+    !intelligenceEngine
+  ) {
+    return null;
+  }
+
+  if (
+    !featureEngine.canAccessCompanion(
+      currentUser.activeCompanion
+    )
+  ) {
+    return null;
+  }
+
+  const plan = featureEngine.getCurrentPlan();
+
+  return {
+    plan,
+
+    tier: intelligenceEngine.getTier(plan),
+
+    capabilities:
+      intelligenceEngine.getCapabilities(plan)
+  };
+}
+
+
+function clearChatIntelligence() {
+  clearTimeout(chatIntelligenceExpiryTimer);
+
+  chatIntelligenceExpiryTimer = null;
+
+  [
+    "chatHeaderIntelligenceBadge",
+    "chatSidebarIntelligenceBadge",
+    "chatIntelligenceCapabilities"
+  ].forEach((id) => {
+    const element = document.getElementById(id);
+
+    if (element) {
+      element.replaceChildren();
+    }
+  });
+
+  [
+    "chatHeaderIntelligenceBadge",
+    "chatIntelligencePanel",
+    "chatIntelligenceUpgrade"
+  ].forEach((id) => {
+    const element = document.getElementById(id);
+
+    if (element) {
+      element.hidden = true;
+    }
+  });
+
+  const panel = document.getElementById(
+    "chatIntelligencePanel"
+  );
+
+  if (panel) {
+    panel.open = false;
+
+    delete panel.dataset.intelligencePlan;
+  }
+}
+
+
+function renderChatIntelligence() {
+  const profile = getChatIntelligenceProfile();
+
+  if (!profile) {
+    clearChatIntelligence();
+    return false;
+  }
+
+  const intelligenceEngine =
+    getChatIntelligenceEngine();
+
+  const { plan } = profile;
+
+  const headerBadge = document.getElementById(
+    "chatHeaderIntelligenceBadge"
+  );
+
+  const sidebarBadge = document.getElementById(
+    "chatSidebarIntelligenceBadge"
+  );
+
+  const capabilities = document.getElementById(
+    "chatIntelligenceCapabilities"
+  );
+
+  const panel = document.getElementById(
+    "chatIntelligencePanel"
+  );
+
+  const upgrade = document.getElementById(
+    "chatIntelligenceUpgrade"
+  );
+
+  if (headerBadge) {
+    headerBadge.replaceChildren(
+      intelligenceEngine.createBadge({
+        plan,
+        compact: true,
+        showLabel: false
+      })
+    );
+
+    headerBadge.hidden = false;
+  }
+
+  if (sidebarBadge) {
+    sidebarBadge.replaceChildren(
+      intelligenceEngine.createBadge({
+        plan,
+        compact: false
+      })
+    );
+  }
+
+  if (capabilities) {
+    intelligenceEngine.renderCapabilityCard(
+      capabilities,
+      plan
+    );
+  }
+
+  if (panel) {
+    panel.hidden = false;
+
+    panel.dataset.intelligencePlan = plan;
+  }
+
+  if (upgrade) {
+    upgrade.hidden = plan === "premium";
+  }
+
+  return true;
+}
+
+
+function scheduleChatIntelligenceExpiry() {
+  clearTimeout(chatIntelligenceExpiryTimer);
+
+  chatIntelligenceExpiryTimer = null;
+
+  const engine = window.BuddiesFeatureAccess;
+
+  if (
+    !currentUser ||
+    !engine ||
+    !engine.isInitialized() ||
+    engine.getCurrentPlan() === "free"
+  ) {
+    return;
+  }
+
+  const state = engine.getState();
+
+  const expiry = Date.parse(state.expiresAt);
+
+  if (!Number.isFinite(expiry)) {
+    return;
+  }
+
+  const remaining = expiry - Date.now();
+
+  const delay = Math.min(
+    Math.max(remaining + 50, 50),
+    2147483647
+  );
+
+  chatIntelligenceExpiryTimer = setTimeout(() => {
+    refreshChatSubscriptionDisplay();
+
+    updateChatControls();
+
+    scheduleChatIntelligenceExpiry();
+
+  }, delay);
+}
+
+
+function refreshChatIntelligence() {
+  renderChatIntelligence();
+
+  scheduleChatIntelligenceExpiry();
+}
+
+
+window.BuddiesChatIntelligence = Object.freeze({
+  getProfile: getChatIntelligenceProfile,
+
+  render: renderChatIntelligence,
+
+  refresh: refreshChatIntelligence,
+
+  clear: clearChatIntelligence
+});
+
+
+function clearChatSubscription() {
+  currentUser = null;
+  activeConversationId = null;
+
+  clearChatIntelligence();
+
+  if (window.BuddiesFeatureAccess) {
+    window.BuddiesFeatureAccess.reset();
+  }
+
+  if (sendBtn) {
+    sendBtn.disabled = true;
+  }
+
+  if (attachImageBtn) {
+    attachImageBtn.disabled = true;
+  }
+}
+
+
+function refreshChatSubscriptionDisplay() {
+  const engine = getChatFeatureAccess();
+
+  if (!engine.isInitialized() || !currentUser) {
+    clearChatIntelligence();
+    return;
+  }
+
+  refreshChatIntelligence();
+
+  const state = engine.getState();
+
+  const planElement = document.getElementById("planName");
+
+  if (planElement) {
+    planElement.textContent = `${state.planName} Plan`;
+  }
+
+  const intelligenceElement =
+    document.getElementById("intelligenceLevel");
+
+  if (intelligenceElement) {
+    intelligenceElement.textContent =
+      engine.getIntelligenceName();
+  }
+
+  const expertiseElement =
+    document.getElementById("expertiseLevel");
+
+  if (expertiseElement) {
+    expertiseElement.textContent =
+      engine.getExpertiseLevel();
+  }
+}
+
+
+function initializeChatSubscription(result) {
+  const engine = getChatFeatureAccess();
+
+  if (!result || !result.user || !result.user.id) {
+    clearChatSubscription();
+
+    throw new Error(
+      "Your authenticated user information is unavailable."
+    );
+  }
+
+  if (!engine.initialize(result)) {
+    clearChatSubscription();
+
+    throw new Error(
+      "Could not initialize your subscription."
+    );
+  }
+
+  currentUser = result.user;
+
+  if (!currentUser.activeCompanion) {
+    throw new Error(
+      "Please select an active companion."
+    );
+  }
+
+  if (!engine.canAccessCompanion(
+    currentUser.activeCompanion
+  )) {
+    clearChatSubscription();
+
+    throw new Error(
+      "Your active companion is unavailable under your current plan."
+    );
+  }
+
+  refreshChatSubscriptionDisplay();
+}
+
+
+function synchronizeChatMessageUsage(usage) {
+  if (!usage || !currentUser) {
+    return;
+  }
+
+  const engine = getChatFeatureAccess();
+
+  const limit = Number(
+    usage.dailyLimit ?? usage.dailyMessageLimit
+  );
+
+  const used = Number(usage.messagesUsed);
+
+  const remaining = Number(usage.messagesRemaining);
+
+  if (
+    !Number.isFinite(limit) ||
+    !Number.isFinite(used) ||
+    !Number.isFinite(remaining) ||
+    limit < 0 ||
+    used < 0 ||
+    remaining < 0
+  ) {
+    console.warn("Invalid chat message usage.");
+    return;
+  }
+
+  engine.updateMessageUsage({
+    success: true,
+
+    usage: {
+      dailyLimit: limit,
+      dailyMessageLimit: limit,
+      messagesUsed: used,
+      messagesRemaining: remaining,
+      canSendMessage: remaining > 0
+    }
+  });
+
+  updateMessageUsage({
+    dailyLimit: limit,
+    messagesUsed: used,
+    messagesRemaining: remaining
+  });
+
+  refreshChatSubscriptionDisplay();
+}
+
+
+function validateChatAccess() {
+  const engine = getChatFeatureAccess();
+
+  if (!currentUser || !engine.isInitialized()) {
+    alert("Please log in to continue.");
+    return false;
+  }
+
+  if (!engine.canAccessCompanion(
+    currentUser.activeCompanion
+  )) {
+    alert(
+      "This companion is unavailable under your current plan."
+    );
+
+    return false;
+  }
+
+  return true;
+}
+
+
+function updateChatControls() {
+  const engine = window.BuddiesFeatureAccess;
+
+  const available = Boolean(
+    engine &&
+    engine.isInitialized() &&
+    currentUser &&
+    activeConversationId &&
+    engine.canAccessCompanion(
+      currentUser.activeCompanion
+    ) &&
+    !isSending
+  );
+
+  if (sendBtn) {
+    sendBtn.disabled = !available;
+  }
+
+  if (attachImageBtn) {
+    attachImageBtn.disabled = !available;
+  }
+}
+
+
+
+// =====================================================
 // DOM ELEMENTS
 // =====================================================
 
@@ -86,7 +520,16 @@ async function apiRequest(endpoint, options = {}) {
   }
 
   if (!response.ok) {
-    const error = new Error(result.message || "Something went wrong.");
+
+    if (response.status === 401) {
+      clearChatSubscription();
+    }
+
+    const error = new Error(
+      response.status === 401
+        ? "Your session has expired. Please log in again."
+        : result.message || "Something went wrong."
+    );
 
     error.status = response.status;
     error.data = result;
@@ -457,27 +900,17 @@ function showTypingIndicator() {
 async function loadUser() {
   const result = await apiRequest("me/");
 
-  currentUser = result.user;
-
-  if (!currentUser.activeCompanion) {
-    throw new Error(
-      "No active companion was found. Please select a companion.",
-    );
-  }
+  initializeChatSubscription(result);
 
   displayCompanion(currentUser);
 
-  updateMessageUsage({
+  synchronizeChatMessageUsage({
     messagesUsed: currentUser.messagesUsed,
     dailyLimit: currentUser.dailyMessageLimit,
-    messagesRemaining: currentUser.messagesRemaining,
+    messagesRemaining: currentUser.messagesRemaining
   });
 
-  const planElement = document.getElementById("planName");
-
-  if (planElement) {
-    planElement.textContent = `${currentUser.planName || "Free"} Plan`;
-  }
+  refreshChatSubscriptionDisplay();
 }
 
 // =====================================================
@@ -485,6 +918,11 @@ async function loadUser() {
 // =====================================================
 
 async function createNewConversation() {
+
+  if (!validateChatAccess()) {
+    throw new Error("Companion access is unavailable.");
+  }
+
   const result = await apiRequest("conversations/create/", {
     method: "POST",
     body: JSON.stringify({}),
@@ -509,6 +947,11 @@ async function createNewConversation() {
 // =====================================================
 
 async function loadConversations() {
+
+  if (!validateChatAccess()) {
+    throw new Error("Companion access is unavailable.");
+  }
+
   const result = await apiRequest("conversations/");
 
   const conversations = result.conversations || [];
@@ -574,6 +1017,11 @@ async function loadConversations() {
 // =====================================================
 
 async function loadMessages() {
+
+  if (!validateChatAccess()) {
+    throw new Error("Companion access is unavailable.");
+  }
+
   if (!activeConversationId) {
     throw new Error("No active conversation was selected.");
   }
@@ -639,6 +1087,10 @@ async function sendMessage(event) {
   event.preventDefault();
 
   if (isSending) {
+    return;
+  }
+
+  if (!validateChatAccess()) {
     return;
   }
 
@@ -729,7 +1181,7 @@ async function sendMessage(event) {
 
     // UPDATE MESSAGE USAGE
 
-    updateMessageUsage(result.usage);
+    synchronizeChatMessageUsage(result.usage);
 
     // DISPLAY CLAUDE RESPONSE
 
@@ -741,14 +1193,38 @@ async function sendMessage(event) {
 
     console.error("Message error:", error);
 
-    if (error.status === 429 && error.data?.limitReached) {
+    if (
+      currentUser &&
+      error.status === 429 &&
+      error.data?.limitReached
+    ) {
       currentUser.messagesRemaining = 0;
 
-      updateMessageUsage({
+      synchronizeChatMessageUsage({
         messagesUsed: error.data.dailyLimit,
         dailyLimit: error.data.dailyLimit,
         messagesRemaining: 0,
       });
+    }
+
+    if (error.status === 401) {
+      clearChatSubscription();
+
+      alert(error.message);
+      return;
+    }
+
+    if (error.status === 403 && error.data?.upgradeRequired) {
+      try {
+        await loadUser();
+      } catch (subscriptionError) {
+        clearChatSubscription();
+
+        console.warn(
+          "Could not refresh subscription:",
+          subscriptionError
+        );
+      }
     }
 
     alert(error.message);
@@ -763,11 +1239,7 @@ async function sendMessage(event) {
   } finally {
     isSending = false;
 
-    sendBtn.disabled = false;
-
-    if (attachImageBtn) {
-      attachImageBtn.disabled = false;
-    }
+    updateChatControls();
 
     if (messageInput) {
       messageInput.focus();
@@ -780,6 +1252,9 @@ async function sendMessage(event) {
 // =====================================================
 
 async function startChat() {
+
+  clearChatSubscription();
+
   try {
     // GET CSRF TOKEN
 
@@ -806,7 +1281,13 @@ async function startChat() {
     // LOAD ACTIVE COMPANION CONVERSATIONS
 
     await loadConversations();
+
+    updateChatControls();
+
   } catch (error) {
+
+    clearChatSubscription();
+
     console.error("Chat initialization error:", error);
 
     alert(error.message || "Could not load your chat. Please log in again.");
@@ -836,6 +1317,43 @@ document.getElementById("moreBtn")?.addEventListener("click", () => {
 // =====================================================
 // START BUDDIES CHAT
 // =====================================================
+
+window.addEventListener(
+  "buddies:subscription-changed",
+  () => {
+    if (
+      currentUser &&
+      window.BuddiesFeatureAccess?.isInitialized()
+    ) {
+      refreshChatSubscriptionDisplay();
+    } else {
+      clearChatIntelligence();
+    }
+
+    updateChatControls();
+  }
+);
+
+
+window.addEventListener("focus", () => {
+  if (currentUser) {
+    refreshChatSubscriptionDisplay();
+
+    updateChatControls();
+  }
+});
+
+
+document.addEventListener(
+  "visibilitychange",
+  () => {
+    if (!document.hidden && currentUser) {
+      refreshChatSubscriptionDisplay();
+
+      updateChatControls();
+    }
+  }
+);
 
 startChat();
 // ```

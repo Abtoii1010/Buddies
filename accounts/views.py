@@ -25,6 +25,18 @@ from .models import Profile, Conversation, Message, CompanionMemory
 from .conversation_engine import generate_response
 from .ai_engine import generate_ai_response
 
+from .subscription_engine import (
+    PLAN_LIMITS,
+    get_effective_plan,
+    get_profile_entitlements,
+    get_accessible_companions,
+    get_locked_companions,
+    can_access_companion,
+    get_subscription_capabilities,
+    get_all_plan_capabilities,
+    stabilize_companion_selection,
+)
+
 from .image_service import (
     validate_image,
     upload_chat_image,
@@ -72,32 +84,7 @@ COMMUNICATION_OPTIONS = [
 # PLAN LIMITS
 # =====================================================
 
-PLAN_LIMITS = {
-    "free": {
-        "messages": 40,
-        "companions": 1,
-        "voice_minutes": 0,
-        "replacements": 0,
-        "price": 0,
-        "name": "Free",
-    },
-    "standard": {
-        "messages": 100,
-        "companions": 3,
-        "voice_minutes": 20,
-        "replacements": 2,
-        "price": 14.99,
-        "name": "Standard",
-    },
-    "premium": {
-        "messages": 250,
-        "companions": 10,
-        "voice_minutes": 60,
-        "replacements": None,
-        "price": 29.99,
-        "name": "Premium",
-    },
-}
+# PLAN_LIMITS is imported from subscription_engine.
 
 
 # =====================================================
@@ -185,6 +172,21 @@ def initialize_companions(profile):
         )
         changed = True
 
+    if stabilize_companion_selection(profile):
+        changed = True
+
+    accessible = get_accessible_companions(profile)
+
+    if profile.active_companion not in accessible:
+
+        new_active = accessible[0] if accessible else ""
+
+        if profile.active_companion != new_active:
+
+            profile.active_companion = new_active
+
+            changed = True
+
     sync_legacy_companion_fields(profile)
 
     if changed:
@@ -198,33 +200,35 @@ def initialize_companions(profile):
 # =====================================================
 
 def get_plan_details(profile):
-    return PLAN_LIMITS.get(profile.plan, PLAN_LIMITS["free"])
+
+    return get_profile_entitlements(profile)
 
 
 def refresh_subscription(profile):
-    now = timezone.now()
 
-    if profile.plan == "free":
-        if profile.subscription_status != "free":
-            profile.subscription_status = "free"
-            profile.save(update_fields=["subscription_status"])
-        return profile
+    effective_plan = get_effective_plan(profile)
 
-    valid_status = profile.subscription_status in [
-        "active",
-        "cancelled",
-    ]
+    if profile.plan != effective_plan:
 
-    valid_expiry = (
-        profile.subscription_expires_at is not None
-        and profile.subscription_expires_at > now
-    )
-
-    if not valid_status or not valid_expiry:
-        profile.plan = "free"
+        profile.plan = effective_plan
         profile.subscription_status = "expired"
+
         profile.save(update_fields=[
             "plan",
+            "subscription_status",
+        ])
+
+    elif (
+        effective_plan == "free"
+        and profile.subscription_status not in (
+            "free",
+            "expired",
+        )
+    ):
+
+        profile.subscription_status = "free"
+
+        profile.save(update_fields=[
             "subscription_status",
         ])
 
@@ -358,16 +362,37 @@ def refresh_profile(profile):
 # =====================================================
 
 def companion_response(profile, message="Success"):
+
     plan = get_plan_details(profile)
+
     replacement_details = get_replacement_details(profile)
 
     return JsonResponse({
+
         "success": True,
+
         "message": message,
+
         "activeCompanion": profile.active_companion,
+
         "selectedCompanions": profile.selected_companions,
+
+        "accessibleCompanions": get_accessible_companions(
+            profile
+        ),
+
+        "lockedCompanions": get_locked_companions(
+            profile
+        ),
+
         "companionSettings": profile.companion_settings,
+
         "companionLimit": plan["companions"],
+
+        "capabilities": get_subscription_capabilities(
+            profile
+        ),
+
         **replacement_details,
     })
 
@@ -559,7 +584,10 @@ def save_profile(request):
 
                 plan = get_plan_details(profile)
 
-                if len(selected) > plan["companions"]:
+                if (
+                    not profile.selected_companions
+                    and len(selected) > plan["companions"]
+                ):
                     return JsonResponse({
                         "success": False,
                         "message": (
@@ -783,6 +811,20 @@ def current_user(request):
             "communicationStyle": profile.communication_style,
             "customInstructions": profile.custom_instructions,
             "availableCompanions": AVAILABLE_COMPANIONS,
+
+            "accessibleCompanions": get_accessible_companions(
+                profile
+            ),
+
+            "lockedCompanions": get_locked_companions(
+                profile
+            ),
+
+            "capabilities": get_subscription_capabilities(
+                profile
+            ),
+
+            "planCapabilities": get_all_plan_capabilities(),
             "plan": profile.plan,
             "planName": plan_details["name"],
             "planPrice": plan_details["price"],
@@ -935,10 +977,7 @@ def switch_companion(request):
                 "message": "You do not have this companion.",
             }, status=403)
 
-        if (
-            profile.plan == "free"
-            and companion != profile.active_companion
-        ):
+        if not can_access_companion(profile, companion):
             return JsonResponse({
                 "success": False,
                 "upgradeRequired": True,
@@ -1006,6 +1045,16 @@ def remove_companion(request):
                 "success": False,
                 "message": "You do not have this companion.",
             }, status=404)
+
+        if not can_access_companion(profile, companion):
+
+            return JsonResponse({
+                "success": False,
+                "upgradeRequired": True,
+                "message": (
+                    "This companion is locked under your current plan."
+                ),
+            }, status=403)
 
         if len(profile.selected_companions) <= 1:
             return JsonResponse({
@@ -1101,6 +1150,16 @@ def replace_companion(request):
                 "message": "You do not have the companion being replaced.",
             }, status=404)
 
+        if not can_access_companion(profile, old_companion):
+
+            return JsonResponse({
+                "success": False,
+                "upgradeRequired": True,
+                "message": (
+                    "This companion is locked under your current plan."
+                ),
+            }, status=403)
+
         if new_companion in profile.selected_companions:
             return JsonResponse({
                 "success": False,
@@ -1180,6 +1239,16 @@ def update_companion_settings(request):
             return JsonResponse({
                 "success": False,
                 "message": "You do not have this companion.",
+            }, status=403)
+
+        if not can_access_companion(profile, companion):
+
+            return JsonResponse({
+                "success": False,
+                "upgradeRequired": True,
+                "message": (
+                    "This companion is locked under your current plan."
+                ),
             }, status=403)
 
         settings_data = get_companion_settings(
@@ -1291,6 +1360,17 @@ def create_conversation(request):
                 "message": "Please select a companion first.",
             }, status=400)
 
+        if not can_access_companion(
+            profile,
+            profile.active_companion,
+        ):
+
+            return JsonResponse({
+                "success": False,
+                "upgradeRequired": True,
+                "message": "Your active companion is locked.",
+            }, status=403)
+
         conversation = Conversation.objects.create(
             user=request.user,
             companion=profile.active_companion,
@@ -1332,6 +1412,17 @@ def get_conversations(request):
         initialize_companions(profile)
 
         active_companion = profile.active_companion
+
+        if active_companion and not can_access_companion(
+            profile,
+            active_companion,
+        ):
+
+            return JsonResponse({
+                "success": False,
+                "upgradeRequired": True,
+                "message": "Your active companion is locked.",
+            }, status=403)
 
     if not active_companion:
         return JsonResponse({
@@ -1406,6 +1497,7 @@ def send_message(request, conversation_id):
     user_message = None
     assistant_message = None
     usage_reserved = False
+    reservation_date = None
     conversation = None
 
     try:
@@ -1518,6 +1610,19 @@ def send_message(request, conversation_id):
                     ),
                 }, status=404)
 
+            if not can_access_companion(
+                profile,
+                conversation.companion,
+            ):
+
+                return JsonResponse({
+                    "success": False,
+                    "upgradeRequired": True,
+                    "message": (
+                        "This companion is locked under your current plan."
+                    ),
+                }, status=403)
+
             plan_details = get_plan_details(profile)
             daily_limit = plan_details["messages"]
 
@@ -1546,6 +1651,7 @@ def send_message(request, conversation_id):
                 "custom_instructions",
             ])
 
+            reservation_date = profile.usage_date
             usage_reserved = True
 
         # ======================================
@@ -1592,7 +1698,32 @@ def send_message(request, conversation_id):
         # GENERATE AI RESPONSE
         # ======================================
 
-        if settings.ANTHROPIC_API_KEY:
+        # BUDDIES UNIFIED MEMORY PIPELINE
+
+        from .memory_pipeline import process_message_memory
+
+        memory_result = process_message_memory(
+            user=request.user,
+            message=content,
+        )
+
+        memory_acknowledgement = memory_result[
+            "acknowledgement"
+        ]
+
+        if memory_acknowledgement:
+
+            companion_text = memory_acknowledgement
+
+            if uploaded_image:
+
+                companion_text += (
+                    "\n\n"
+                    "Please send your image separately "
+                    "if you would like me to analyze it."
+                )
+
+        elif settings.ANTHROPIC_API_KEY:
 
             ai_result = generate_ai_response(
                 profile,
@@ -1603,7 +1734,6 @@ def send_message(request, conversation_id):
 
         else:
 
-            # Text-only fallback.
             companion_text = generate_response(
                 profile,
                 conversation,
@@ -1756,7 +1886,10 @@ def send_message(request, conversation_id):
                     )
 
                     # Only refund usage reserved for today's date.
-                    if locked_profile.usage_date == timezone.localdate():
+                    if (
+                        reservation_date is not None
+                        and locked_profile.usage_date == reservation_date
+                    ):
 
                         locked_profile.messages_used = max(
                             0,
@@ -1806,6 +1939,17 @@ def get_messages(request, conversation_id):
         initialize_companions(profile)
 
         active_companion = profile.active_companion
+
+        if active_companion and not can_access_companion(
+            profile,
+            active_companion,
+        ):
+
+            return JsonResponse({
+                "success": False,
+                "upgradeRequired": True,
+                "message": "Your active companion is locked.",
+            }, status=403)
 
     if not active_companion:
         return JsonResponse({

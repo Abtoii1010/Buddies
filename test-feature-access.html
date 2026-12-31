@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Buddies Feature Access Tests</title>
+
+    <style>
+      body {
+        background: #111827;
+        color: white;
+        font-family: Arial, sans-serif;
+        padding: 30px;
+      }
+
+      .pass {
+        color: #4ade80;
+      }
+
+      .fail {
+        color: #f87171;
+      }
+
+      #summary {
+        font-size: 24px;
+        font-weight: bold;
+        margin: 20px 0;
+      }
+    </style>
+  </head>
+
+  <body>
+    <h1>Buddies Feature Access Tests</h1>
+
+    <p>Independent frontend testing environment</p>
+
+    <div id="summary">Running tests...</div>
+
+    <div id="results"></div>
+
+    <script src="./featureAccess.js"></script>
+
+    <script>
+      const engine = window.BuddiesFeatureAccess;
+
+      let passed = 0;
+      let total = 0;
+
+      function test(name, condition) {
+        total++;
+
+        const row = document.createElement("p");
+
+        row.className = condition ? "pass" : "fail";
+
+        row.textContent = (condition ? "PASS: " : "FAIL: ") + name;
+
+        document.getElementById("results").appendChild(row);
+
+        if (condition) {
+          passed++;
+        }
+      }
+
+      function simulatePlan(plan, expired = false) {
+        const companions = [
+          "AI Assistant",
+          "Male Friend",
+          "Female Friend",
+          "Mother Figure",
+          "Guardian",
+        ];
+
+        engine.initialize({
+          success: true,
+
+          user: {
+            id: 1,
+
+            plan: plan,
+
+            subscriptionStatus: "active",
+
+            subscriptionExpiresAt: new Date(
+              Date.now() + (expired ? -86400000 : 86400000),
+            ).toISOString(),
+
+            activeCompanion: "AI Assistant",
+
+            selectedCompanions: companions,
+
+            accessibleCompanions:
+              plan === "premium" ? companions : companions.slice(0, 3),
+
+            capabilities: {
+              plan: plan,
+              messagesUsed: 15,
+              canSendMessage: true,
+              canAddCompanion: plan === "premium",
+              canReplaceCompanion: true,
+              replacementsUsed: 1,
+              voiceMinutesUsed: 5,
+              voiceAllowanceAvailable: true,
+            },
+          },
+        });
+      }
+
+      function runTests() {
+        test("Feature Access Engine loaded", !!engine);
+
+        if (!engine) {
+          return;
+        }
+
+        engine.reset();
+
+        test("Default Free plan", engine.getCurrentPlan() === "free");
+
+        test("Premium access denied by default", !engine.hasPremiumAccess());
+
+        // STANDARD PLAN
+
+        simulatePlan("standard");
+
+        test(
+          "Standard plan recognized",
+          engine.getCurrentPlan() === "standard",
+        );
+
+        test(
+          "Advanced intelligence",
+          engine.getIntelligenceName() === "Advanced",
+        );
+
+        test("Standard memory limit", engine.getMemoryLimit() === 10);
+
+        test("Standard history limit", engine.getHistoryLimit() === 25);
+
+        test("Standard companion limit", engine.getCompanionLimit() === 3);
+
+        test(
+          "Locked companions detected",
+          engine.getLockedCompanions().length === 2,
+        );
+
+        test(
+          "Locked companion access denied",
+          !engine.canAccessCompanion("Mother Figure"),
+        );
+
+        test(
+          "Standard message allowance",
+          engine.getMessageAllowance().remaining === 85,
+        );
+
+        test(
+          "Standard replacement allowance",
+          engine.getReplacementAllowance().remaining === 1,
+        );
+
+        test(
+          "Standard voice allowance",
+          engine.getVoiceAllowance().remaining === 15,
+        );
+
+        test(
+          "Advanced intelligence available",
+          engine.canUseFeature("advancedIntelligence"),
+        );
+
+        test(
+          "Expert intelligence restricted",
+          !engine.canUseFeature("expertIntelligence"),
+        );
+
+        // PREMIUM PLAN
+
+        simulatePlan("premium");
+
+        test("Premium plan recognized", engine.getCurrentPlan() === "premium");
+
+        test("Expert intelligence", engine.getIntelligenceName() === "Expert");
+
+        test("Premium memory limit", engine.getMemoryLimit() === 20);
+
+        test("Premium history limit", engine.getHistoryLimit() === 50);
+
+        test("Premium companion limit", engine.getCompanionLimit() === 10);
+
+        test(
+          "Locked companions restored",
+          engine.getLockedCompanions().length === 0,
+        );
+
+        test(
+          "Premium message allowance",
+          engine.getMessageAllowance().remaining === 235,
+        );
+
+        test(
+          "Unlimited replacements",
+          engine.getReplacementAllowance().unlimited,
+        );
+
+        test(
+          "Expert intelligence available",
+          engine.canUseFeature("expertIntelligence"),
+        );
+
+        test("Unimplemented voice feature disabled", !engine.canUseVoice());
+
+        // EXPIRATION
+
+        simulatePlan("premium", true);
+
+        test(
+          "Expired subscription returns Free",
+          engine.getCurrentPlan() === "free",
+        );
+
+        test(
+          "Expired subscription companion restriction",
+          engine.getAccessibleCompanions().length === 1,
+        );
+
+        test("Expired Premium access denied", !engine.hasPremiumAccess());
+
+        // LOGOUT
+
+        engine.reset();
+
+        test("Logout removes paid access", !engine.hasPaidSubscription());
+
+        test(
+          "Logout clears companion access",
+          engine.getAccessibleCompanions().length === 0,
+        );
+
+        test(
+          "Unknown feature rejected",
+          !engine.canUseFeature("unknownFeature"),
+        );
+      }
+
+      try {
+        runTests();
+      } catch (error) {
+        test("Unexpected error: " + error.message, false);
+      }
+
+      const summary = document.getElementById("summary");
+
+      summary.textContent = passed + "/" + total + " tests passed";
+
+      summary.className = passed === total ? "pass" : "fail";
+    </script>
+  </body>
+</html>

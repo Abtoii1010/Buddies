@@ -465,3 +465,155 @@ button {
     opacity: 1;
   }
 }
+
+
+/* =====================================================
+   BUDDIES CHAT INTELLIGENCE 1.0
+===================================================== */
+
+#chatHeaderIntelligenceBadge[hidden],
+#chatIntelligencePanel[hidden],
+#chatIntelligenceUpgrade[hidden] {
+  display: none !important;
+}
+
+.chat-sidebar {
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.chat-header {
+  flex-shrink: 0;
+  height: auto;
+  min-height: 85px;
+  padding-top: 12px;
+  padding-bottom: 12px;
+  gap: 12px;
+}
+
+.header-companion {
+  min-width: 0;
+}
+
+.header-companion > div:last-child {
+  min-width: 0;
+}
+
+.header-companion h3 {
+  overflow-wrap: anywhere;
+}
+
+.small-avatar {
+  flex-shrink: 0;
+}
+
+.chat-header-intelligence-badge {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  margin: 5px 0;
+}
+
+.chat-intelligence-panel {
+  margin-top: 15px;
+  padding: 12px;
+  background: #faf9ff;
+  border: 1px solid #e9e3ff;
+  border-radius: 12px;
+}
+
+.chat-intelligence-panel summary {
+  color: #6852b4;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.6;
+  cursor: pointer;
+}
+
+.chat-sidebar-intelligence-badge {
+  margin-top: 12px;
+  margin-bottom: 12px;
+}
+
+.chat-intelligence-capabilities {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.chat-intelligence-upgrade {
+  display: block;
+  padding: 10px 8px;
+  margin-top: 12px;
+  color: #684bd0;
+  background: #f0ebff;
+  border: 1px solid #ded4ff;
+  border-radius: 8px;
+  text-align: center;
+  text-decoration: none;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.chat-intelligence-upgrade:hover {
+  background: #e8e0ff;
+}
+
+.chat-intelligence-panel[data-intelligence-plan="premium"] {
+  background: #fffcf4;
+  border-color: #ecdfb9;
+}
+
+.chat-intelligence-panel[data-intelligence-plan="premium"]
+summary {
+  color: #805500;
+}
+
+.chat-intelligence-panel[data-intelligence-plan="free"] {
+  background: #f8fafc;
+  border-color: #e2e8f0;
+}
+
+.chat-intelligence-panel[data-intelligence-plan="free"]
+summary {
+  color: #475569;
+}
+
+@media (max-width: 800px) {
+
+  .chat-intelligence-panel {
+    padding: 10px;
+  }
+
+  .chat-header-intelligence-badge {
+    margin: 4px 0;
+  }
+}
+
+@media (max-width: 600px) {
+
+  .chat-header {
+    min-height: 76px;
+    padding-top: 10px;
+    padding-bottom: 10px;
+  }
+
+  .chat-sidebar {
+    max-height: 38vh;
+    flex-shrink: 0;
+  }
+
+  .chat-intelligence-panel {
+    margin-top: 8px;
+    padding: 9px 12px;
+  }
+
+  .chat-header-intelligence-badge {
+    margin: 3px 0;
+  }
+
+  .chat-header .small-avatar {
+    width: 38px;
+    height: 38px;
+  }
+}

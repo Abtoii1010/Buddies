@@ -19,6 +19,18 @@ from django.db import transaction, IntegrityError
 from django.utils import timezone
 from django.contrib.auth.models import User
 
+from .payment_subscription_engine import (
+    PAID_PLANS,
+    get_payment_plan_code,
+    resolve_payment_plan,
+    get_display_price,
+    get_test_payment_price,
+    get_all_payment_plans,
+    resolve_renewal_plan,
+    validate_payment_amount,
+    get_payment_capabilities,
+)
+
 from .models import (
     Profile,
     SubscriptionPayment,
@@ -31,31 +43,17 @@ from .models import (
 # ==========================================
 
 PLAN_DISPLAY_PRICES = {
-    plan: Decimal(str(price))
-    for plan, price in settings.PLAN_DISPLAY_PRICES.items()
+    plan: get_display_price(plan)
+    for plan in PAID_PLANS
 }
 
 PLAN_TEST_PRICES = {
-    plan: Decimal(str(price))
-    for plan, price in settings.PLAN_TEST_PRICES.items()
+    plan: get_test_payment_price(plan)
+    for plan in PAID_PLANS
 }
 
 
-PLAN_DETAILS = {
-    "standard": {
-        "name": "Standard",
-        "messages": 100,
-        "companions": 3,
-        "plan_setting": "PAYSTACK_STANDARD_PLAN_CODE",
-    },
-
-    "premium": {
-        "name": "Premium",
-        "messages": 250,
-        "companions": None,
-        "plan_setting": "PAYSTACK_PREMIUM_PLAN_CODE",
-    },
-}
+PLAN_DETAILS = get_all_payment_plans()
 
 
 DISPLAY_CURRENCY = "USD"
@@ -95,25 +93,12 @@ def paystack_headers():
 
 def get_plan_code(plan):
 
-    if plan not in PLAN_DETAILS:
-        return None
-
-    setting_name = PLAN_DETAILS[plan]["plan_setting"]
-
-    return getattr(settings, setting_name, "")
+    return get_payment_plan_code(plan)
 
 
 def get_plan_from_code(plan_code):
 
-    if not plan_code:
-        return None
-
-    for plan in PLAN_DETAILS:
-
-        if get_plan_code(plan) == plan_code:
-            return plan
-
-    return None
+    return resolve_payment_plan(plan_code)
 
 
 # ==========================================
@@ -355,7 +340,8 @@ def activate_verified_payment(payment, transaction_data):
     )
 
     if (
-        profile.subscription_status == "active"
+        profile.subscription_status in ("active", "cancelled")
+        and profile.plan == payment.plan
         and profile.subscription_expires_at
         and profile.subscription_expires_at > now
     ):
@@ -539,9 +525,10 @@ def verify_payment(request):
                 "message": "Invalid payment reference."
             }, status=400)
 
-        expected_amount = int(payment.amount * 100)
-
-        if transaction_data.get("amount") != expected_amount:
+        if not validate_payment_amount(
+            payment.amount,
+            transaction_data.get("amount"),
+        ):
             return JsonResponse({
                 "success": False,
                 "message": "Payment amount does not match."
@@ -595,6 +582,8 @@ def verify_payment(request):
             "plan": payment.plan,
             "planName": PLAN_DETAILS[payment.plan]["name"],
             "expiresAt": profile.subscription_expires_at.isoformat(),
+
+            **get_payment_capabilities(profile),
         })
 
     except SubscriptionPayment.DoesNotExist:
@@ -938,7 +927,10 @@ def handle_successful_charge(data):
             if payment.currency != currency:
                 raise ValueError("Payment currency mismatch.")
 
-            if int(payment.amount * 100) != amount:
+            if not validate_payment_amount(
+                payment.amount,
+                amount,
+            ):
                 raise ValueError("Payment amount mismatch.")
 
             activate_verified_payment(
@@ -960,17 +952,20 @@ def handle_successful_charge(data):
         if profile.user.email.lower() != customer_email:
             raise ValueError("Renewal customer mismatch.")
 
-        if profile.plan not in PLAN_DETAILS:
-            raise ValueError("Invalid subscriber plan.")
+        renewal_plan = resolve_renewal_plan(profile)
+
+        if renewal_plan not in PAID_PLANS:
+            raise ValueError(
+                "Unable to resolve the purchased subscription plan."
+            )
 
         if profile.subscription_currency != currency:
             raise ValueError("Renewal currency mismatch.")
 
-        expected_amount = int(
-            profile.subscription_amount * 100
-        )
-
-        if amount != expected_amount:
+        if not validate_payment_amount(
+            profile.subscription_amount,
+            amount,
+        ):
             raise ValueError("Renewal amount mismatch.")
 
         subscription = data.get("subscription", {})
@@ -1020,7 +1015,7 @@ def handle_successful_charge(data):
 
         renewal = SubscriptionPayment.objects.create(
             user=profile.user,
-            plan=profile.plan,
+            plan=renewal_plan,
             amount=profile.subscription_amount,
             currency=currency,
             payment_provider="paystack",
@@ -1038,6 +1033,7 @@ def handle_successful_charge(data):
             status="successful",
         )
 
+        profile.plan = renewal_plan
         profile.subscription_expires_at = period_end
         profile.subscription_status = "active"
 
@@ -1045,6 +1041,7 @@ def handle_successful_charge(data):
         profile.subscription_cancelled_at = None
 
         profile.save(update_fields=[
+            "plan",
             "subscription_expires_at",
             "subscription_status",
             "cancel_at_period_end",

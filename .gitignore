@@ -21,3 +21,10 @@ staticfiles/
 Thumbs.db
 
 !.env.example
+# Buddies local development artifacts
+*.bak
+/backups/
+/reports/
+/upgrade_*.py
+/upgrade-full.txt
+/buddies-test.png

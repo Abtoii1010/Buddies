@@ -183,7 +183,9 @@ def apply_communication_style(response, profile):
 def get_conversation_history(conversation):
 
     messages = list(
-        conversation.messages.order_by("-created_at")[:40]
+        conversation.messages.filter(
+            excluded_from_ai_context=False
+        ).order_by("-created_at", "-id")[:40]
     )
 
     messages.reverse()
@@ -799,10 +801,8 @@ def generate_response(profile, conversation):
 
     style = personality_style(profile)
 
-    remember_user_information(
-        conversation.user,
-        original_latest
-    )
+    # Memory extraction is handled by the
+    # unified send-message memory pipeline.
 
     memories = get_memory_context(
         conversation.user,
